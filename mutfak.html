@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mutfak Ekranı - KDS</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Arial', sans-serif; }
+        body { background-color: #1a202c; color: #f7fafc; min-height: 100vh; padding: 25px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 2px solid #2d3748; padding-bottom: 15px; }
+        .header h1 { font-size: 1.8em; color: #f2994a; }
+        .header-right { display: flex; align-items: center; gap: 20px; }
+        .live-clock { font-size: 1.2em; color: #cbd5e0; }
+        .logout-btn { background: #e53e3e; color: white; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9em; transition: 0.2s; }
+        .logout-btn:hover { background: #c53030; }
+
+        .kitchen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        .kitchen-card { background: #2d3748; border-radius: 16px; padding: 20px; border-left: 6px solid #f2994a; box-shadow: 0 10px 25px rgba(0,0,0,0.3); display: flex; flex-direction: column; justify-content: space-between; }
+        .kitchen-card.preparing { border-left-color: #3182ce; background: #232b38; }
+        .kitchen-card.ready { border-left-color: #d69e2e; }
+
+        .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .table-badge { background: #f2994a; color: white; padding: 4px 12px; border-radius: 12px; font-weight: bold; font-size: 0.9em; }
+        .timer { font-size: 0.85em; color: #e2e8f0; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 8px; }
+
+        .item-list { margin-bottom: 15px; font-size: 1em; }
+        .item-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #4a5568; }
+        
+        .card-actions { display: flex; gap: 8px; margin-top: auto; }
+        .btn-kds { flex: 1; padding: 8px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.85em; transition: 0.2s; }
+        .btn-prep { background: #3182ce; color: white; }
+        .btn-ready { background: #d69e2e; color: white; }
+        .btn-deliver { background: #38a169; color: white; }
+        .btn-kds:hover { opacity: 0.9; }
+
+        .no-orders { text-align: center; padding: 60px; color: #718096; grid-column: 1/-1; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🍳 Mutfak Operasyon Ekranı (KDS)</h1>
+        <div class="header-right">
+            <div class="live-clock" id="liveClock">00:00:00</div>
+            <button class="logout-btn" onclick="sessionStorage.clear(); window.location.href='giris.html';">Çıkış Yap</button>
+        </div>
+    </div>
+
+    <div class="kitchen-grid" id="kitchenGrid">
+        <div class="no-orders">Mutfakta bekleyen sipariş bulunmuyor...</div>
+    </div>
+    <script src="firebase-config.js"></script>
+    <script type="module">
+        const firebaseConfig = window.firebaseConfig;
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // --- GÜVENLİK KONTROLÜ ---
+        if (sessionStorage.getItem('adminAuth') !== 'true' || sessionStorage.getItem('userRole') !== 'mutfak') {
+            window.location.href = 'giris.html';
+        }
+
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        setInterval(() => {
+            document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('tr-TR');
+        }, 1000);
+
+        onSnapshot(collection(db, "orders"), (snapshot) => {
+            let orders = [];
+            snapshot.forEach((docSnap) => {
+                orders.push({ id: docSnap.id, ...docSnap.data() });
+            });
+
+            const activeOrders = orders.filter(o => !o.completed);
+            
+            const grid = document.getElementById('kitchenGrid');
+            if (activeOrders.length === 0) {
+                grid.innerHTML = `<div class="no-orders">🍳 Mutfakta bekleyen aktif sipariş yok.</div>`;
+                return;
+            }
+
+            grid.innerHTML = activeOrders.map(order => {
+                let cardClass = '';
+                if (order.status === 'Hazırlanıyor') cardClass = 'preparing';
+                if (order.status === 'Hazır') cardClass = 'ready';
+                const timeAgo = calculateTimeAgo(order.createdAt);
+
+                return `
+                    <div class="kitchen-card ${cardClass}">
+                        <div>
+                            <div class="card-top">
+                                <div class="table-badge">Masa ${order.tableNumber}</div>
+                                <div class="timer">⏳ ${timeAgo}</div>
+                            </div>
+                            <div style="font-size:0.8em; color:#a0aec0; margin-bottom:10px;">Sipariş Saati: ${order.timestamp || ''}</div>
+                            <div class="item-list">
+                                ${order.items ? Object.values(order.items).map(item => `
+                                    <div class="item-row">
+                                        <span>${item.name}</span>
+                                        <b style="color:#f2994a;">${item.quantity}x</b>
+                                    </div>
+                                `).join('') : ''}
+                            </div>
+                        </div>
+                        <div style="background:rgba(0,0,0,0.2); padding:6px; border-radius:8px; text-align:center; margin-bottom:12px; font-size:0.85em;">
+                            Durum: <b style="color:#f2994a">${order.status || 'Bekliyor'}</b>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn-kds btn-prep" onclick="updateOrderStatus('${order.id}', 'Hazırlanıyor')">👨‍🍳 Hazırlanıyor</button>
+                            <button class="btn-kds btn-ready" onclick="updateOrderStatus('${order.id}', 'Hazır')">🔔 Hazır</button>
+                            <button class="btn-kds btn-deliver" onclick="updateOrderStatus('${order.id}', 'Teslim Edildi')">✅ Teslim Et</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        });
+
+        window.updateOrderStatus = async function(id, newStatus) {
+            try {
+                const updateData = { status: newStatus };
+                if (newStatus === 'Teslim Edildi') {
+                    updateData.completed = true;
+                }
+                await updateDoc(doc(db, "orders", id), updateData);
+            } catch (e) {
+                alert("Durum güncellenemedi.");
+            }
+        };
+
+        function calculateTimeAgo(createdAt) {
+            if (!createdAt?.toMillis) return 'Yeni';
+            const diffMinutes = Math.floor((Date.now() - createdAt.toMillis()) / 60000);
+            if (diffMinutes < 1) return 'Az önce';
+            return `${diffMinutes} dk önce`;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kafe Menüsü - QR Sipariş</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Arial', sans-serif; }
+        body { background-color: #f7f4ee; color: #2d3748; min-height: 100vh; padding-bottom: 90px; }
+        
+        /* Üst Header */
+        .app-header { background: #eee9e0; border-bottom: 1px solid #e5dfd5; padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .hamburger-btn { background: #2d3748; color: white; border: none; width: 38px; height: 38px; border-radius: 50%; font-size: 1.2em; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .cafe-name { font-size: 1.2em; font-weight: bold; color: #1a202c; text-align: center; }
+        .table-badge { background: #f2994a; color: white; padding: 6px 14px; border-radius: 20px; font-size: 0.85em; font-weight: bold; box-shadow: 0 2px 8px rgba(242, 153, 74, 0.3); }
+
+        /* Yan Menü (Sidebar) */
+        .side-menu { position: fixed; top: 0; left: -300px; width: 300px; height: 100vh; background: #eee9e0; box-shadow: 5px 0 25px rgba(0,0,0,0.1); transition: left 0.3s ease; z-index: 1002; padding: 25px; display: flex; flex-direction: column; }
+        .side-menu.open { left: 0; }
+        .menu-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.4); backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: all 0.3s ease; z-index: 1001; }
+        .menu-overlay.show { opacity: 1; visibility: visible; }
+        .menu-close { background: #2d3748; color: white; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2em; cursor: pointer; float: right; }
+        
+        .menu-item-nav { display: flex; align-items: center; gap: 12px; padding: 12px 15px; margin-top: 8px; border-radius: 10px; text-decoration: none; color: #4a5568; font-weight: 500; transition: 0.2s; }
+        .menu-item-nav:hover { background: #e3dcd1; color: #1a202c; }
+
+        /* İçerik Alanı */
+        .menu-content { max-width: 800px; margin: 20px auto; padding: 0 15px; }
+        .category { margin-bottom: 35px; }
+        .category h2 { color: #1a202c; margin-bottom: 15px; font-size: 1.3em; border-bottom: 2px solid #e5dfd5; padding-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+
+        /* Ürün Kartları */
+        .menu-item { background: white; border-radius: 16px; padding: 18px; margin-bottom: 15px; border: 1px solid #f0e6d8; display: flex; gap: 15px; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.02); transition: 0.2s; }
+        .menu-item:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.05); }
+        .item-img { width: 90px; height: 90px; border-radius: 12px; object-fit: cover; background: #eee; flex-shrink: 0; }
+        .item-details { flex: 1; }
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .item-name { font-weight: bold; color: #1a202c; font-size: 1.1em; }
+        .item-price { color: #f2994a; font-weight: bold; font-size: 1.1em; }
+        .item-description { color: #718096; font-size: 0.85em; margin-bottom: 12px; line-height: 1.4; }
+        
+        .item-actions { display: flex; align-items: center; justify-content: space-between; }
+        .quantity-control { display: flex; align-items: center; gap: 8px; background: #f7f4ee; padding: 4px 8px; border-radius: 20px; }
+        .qty-btn { background: #eee9e0; color: #2d3748; border: none; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 1em; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .qty-display { font-weight: bold; font-size: 0.95em; min-width: 18px; text-align: center; }
+        .add-to-cart { background: #f2994a; color: white; border: none; padding: 8px 18px; border-radius: 20px; cursor: pointer; font-weight: 600; font-size: 0.9em; box-shadow: 0 3px 10px rgba(242, 153, 74, 0.3); transition: 0.2s; }
+        .add-to-cart:hover { opacity: 0.9; }
+
+        /* Alt Sepet Özeti */
+        .cart-summary { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2d3748; color: white; padding: 14px 24px; border-radius: 30px; display: none; align-items: center; gap: 20px; z-index: 1000; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 90%; max-width: 500px; justify-content: space-between; }
+        .cart-summary.show { display: flex; }
+        .order-btn { background: #f2994a; color: white; border: none; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .clear-cart { background: #e53e3e; color: white; border: none; padding: 8px 14px; border-radius: 15px; cursor: pointer; font-size: 0.85em; }
+
+        /* Profesyonel Seçim Paneli (Bottom Sheet Modal) */
+        .custom-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); justify-content: center; align-items: flex-end; z-index: 2000; }
+        .custom-modal-content { background: #fff; padding: 25px; border-radius: 24px 24px 0 0; width: 100%; max-width: 600px; box-shadow: 0 -10px 30px rgba(0,0,0,0.1); animation: slideUp 0.3s ease; max-height: 85vh; overflow-y: auto; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .option-group-title { font-size: 0.95em; font-weight: bold; color: #2d3748; margin-bottom: 10px; display: block; border-left: 3px solid #f2994a; padding-left: 8px; }
+        .option-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+        .option-chip { border: 1px solid #e2e8f0; background: #f8fafc; padding: 8px 14px; border-radius: 12px; font-size: 0.9em; cursor: pointer; transition: 0.2s; font-weight: 500; }
+        .option-chip input { display: none; }
+        .option-chip:has(input:checked) { background: #fef3c7; border-color: #f2994a; color: #92400e; font-weight: 600; }
+
+        .success-message { background: #f0fdf4; color: #166534; padding: 15px; border-radius: 12px; margin: 20px; border: 1px solid #dcfce7; display: none; text-align: center; font-weight: 500; }
+        
+        /* Yetkisiz Erişim / Süre Bitim Ekranı */
+        #securityScreen { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #f7f4ee; z-index: 99999; justify-content: center; align-items: center; padding: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <!-- GÜVENLİK VE OTURUM KONTROL EKRANI -->
+    <div id="securityScreen">
+        <div style="background:#fff; border:1px solid #e5dfd5; padding:40px; border-radius:24px; max-width:400px; box-shadow:0 10px 30px rgba(0,0,0,0.05);">
+            <h2 style="color:#1a202c; margin-bottom:12px; font-size:1.5rem;">⚠️ Oturum Süresi Doldu</h2>
+            <p style="color:#718096; font-size:0.95rem; line-height:1.5; margin-bottom: 0;">Güvenlik nedeniyle masadaki oturum süreniz sona ermiştir. Sipariş verebilmek için lütfen masanızdaki QR kodu tekrar okutunuz.</p>
+        </div>
+    </div>
+
+    <script>
+    const SURE_SINIRI_DAKIKA = 1;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const masaNo = urlParams.get('no');
+    const resetIstegi = urlParams.get('reset') === '1';
+
+    const oturumKey = masaNo
+        ? `masaOturumu_${masaNo}`
+        : null;
+
+    let isBlocked = false;
+
+    function yeniOturumBaslat() {
+        const simdi = Date.now();
+
+        const oturum = {
+            masaNo: masaNo,
+            baslangicZamani: simdi,
+            bitisZamani:
+                simdi + SURE_SINIRI_DAKIKA * 60 * 1000
+        };
+
+        localStorage.setItem(
+            oturumKey,
+            JSON.stringify(oturum)
+        );
+    }
+
+    function temizAdresiGoster() {
+        const temizUrl =
+            `${window.location.pathname}?no=${encodeURIComponent(masaNo)}`;
+
+        window.history.replaceState(
+            {},
+            '',
+            temizUrl
+        );
+    }
+
+    function oturumuKontrolEt() {
+        if (!masaNo || !oturumKey) {
+            return false;
+        }
+
+        const kayit = localStorage.getItem(oturumKey);
+
+        if (!kayit) {
+            return false;
+        }
+
+        try {
+            const oturum = JSON.parse(kayit);
+
+            if (!oturum.bitisZamani) {
+                localStorage.removeItem(oturumKey);
+                return false;
+            }
+
+            if (Date.now() >= oturum.bitisZamani) {
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            localStorage.removeItem(oturumKey);
+            return false;
+        }
+    }
+
+    if (!masaNo) {
+    isBlocked = true;
+} else if (resetIstegi) {
+    yeniOturumBaslat();
+    isBlocked = false;
+    temizAdresiGoster();
+} else {
+    isBlocked = !oturumuKontrolEt();
+}
+
+    window.isBlocked = isBlocked;
+
+    window.kilitleEkrani = function () {
+        window.isBlocked = true;
+
+        const screen =
+            document.getElementById('securityScreen');
+
+        if (screen) {
+            screen.style.display = 'flex';
+        }
+
+        const menu =
+            document.getElementById('menuContent');
+
+        if (menu) {
+            menu.innerHTML = '';
+        }
+
+        const cartSummary =
+            document.getElementById('cartSummary');
+
+        if (cartSummary) {
+            cartSummary.classList.remove('show');
+            cartSummary.style.display = 'none';
+        }
+
+        const optionModal =
+            document.getElementById('customerOptionModal');
+
+        if (optionModal) {
+            optionModal.style.display = 'none';
+        }
+    };
+
+    document.addEventListener(
+        'DOMContentLoaded',
+        function () {
+            if (window.isBlocked) {
+                window.kilitleEkrani();
+            }
+        }
+    );
+
+    setInterval(function () {
+        if (window.isBlocked) {
+            return;
+        }
+
+        if (!oturumuKontrolEt()) {
+            window.kilitleEkrani();
+        }
+    }, 1000);
+
+    window.addEventListener(
+        'storage',
+        function (event) {
+            if (
+                event.key === oturumKey &&
+                !oturumuKontrolEt()
+            ) {
+                window.kilitleEkrani();
+            }
+        }
+    );
+</script>
+    <div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
+    
+    <div class="side-menu" id="sideMenu">
+        <div>
+            <button class="menu-close" onclick="closeMenu()">×</button>
+            <div style="font-size: 1.2em; font-weight: bold; margin-bottom: 25px; color: #1a202c;">☕ Kafe Menüsü</div>
+        </div>
+        <div class="menu-items">
+            <a href="#" class="menu-item-nav" onclick="scrollToMenu()">🍽️ Menü Listesi</a>
+            <a href="#" class="menu-item-nav" onclick="showWifiInfo()">📶 WiFi Bilgileri</a>
+            <a href="#" class="menu-item-nav" onclick="showContactInfo()">📞 İletişim Bilgileri</a>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="app-header">
+            <button class="hamburger-btn" onclick="openMenu()">☰</button>
+            <div class="cafe-name">Yeni Kafe</div>
+            <div class="table-badge" id="tableBadge">Masa 1</div>
+        </div>
+        
+        <div class="success-message" id="successMessage">
+            ✅ Siparişiniz başarıyla alındı! Mutfaga iletildi.
+        </div>
+        
+        <div class="menu-content" id="menuContent">
+            <div style="text-align:center; padding:50px; color:#a0aec0;">Menü yükleniyor...</div>
+        </div>
+    </div>
+    
+    <div class="cart-summary" id="cartSummary">
+        <span id="cartInfo" style="font-weight: 500; font-size: 0.9em;">Sepet: 0 ürün - ₺0</span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <button class="clear-cart" onclick="clearCart()">Temizle</button>
+            <button class="order-btn" onclick="placeOrder()">Sipariş Ver</button>
+        </div>
+    </div>
+
+    <!-- Profesyonel Seçim ve Varyant Paneli -->
+    <div class="custom-modal" id="customerOptionModal">
+        <div class="custom-modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 id="modalProdName" style="color: #1a202c; font-size: 1.2em;">Ürün Seçimleri</h3>
+                <button onclick="document.getElementById('customerOptionModal').style.display='none'" style="background:none; border:none; font-size:1.4em; cursor:pointer; color:#718096;">✕</button>
+            </div>
+            <p style="color:#718096; font-size:0.85em; margin-bottom:20px;">Lütfen damak tadınıza uygun tercihleri belirleyin.</p>
+            
+            <div id="modalOptionsBody"></div>
+
+            <div style="display:flex; gap:12px; margin-top: 25px;">
+                <button onclick="confirmAddToCart()" style="flex:1; background:#f2994a; color:white; border:none; padding:14px; border-radius:16px; font-weight:bold; cursor:pointer; box-shadow: 0 4px 12px rgba(242,153,74,0.3);">Sepete Ekle</button>
+            </div>
+        </div>
+    </div>
+    <script src="firebase-config.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = window.firebaseConfig;
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const tableNumber = urlParams.get('no') || '1';
+        document.getElementById('tableBadge').textContent = `Masa ${tableNumber}`;
+
+        let cart = {};
+        let quantities = {};
+        let productsMap = {};
+        let selectedProductForCart = null;
+
+        async function loadMenu() {
+            if (window.isBlocked) return;
+            try {
+                const querySnapshot = await getDocs(collection(db, "products"));
+                const menuContent = document.getElementById('menuContent');
+                menuContent.innerHTML = '';
+                
+                let categories = {};
+                querySnapshot.forEach((docSnap) => {
+                    const prod = { id: docSnap.id, ...docSnap.data() };
+                    productsMap[prod.id] = prod;
+                    if (!categories[prod.category]) categories[prod.category] = [];
+                    categories[prod.category].push(prod);
+                });
+
+                if (Object.keys(categories).length === 0) {
+                    menuContent.innerHTML = '<div style="text-align:center; padding:50px; color:#a0aec0;">Henüz menüye ürün eklenmemiş.</div>';
+                    return;
+                }
+
+                for (let cat in categories) {
+                    let catDiv = document.createElement('div');
+                    catDiv.className = 'category';
+                    catDiv.innerHTML = `<h2>🍽️ ${cat}</h2>`;
+
+                    categories[cat].forEach(item => {
+                        quantities[item.id] = 1;
+                        let itemDiv = document.createElement('div');
+                        itemDiv.className = 'menu-item';
+                        itemDiv.innerHTML = `
+                            ${item.imageUrl ? `<img src="${item.imageUrl}" class="item-img" alt="${item.name}">` : ''}
+                            <div class="item-details">
+                                <div class="item-header">
+                                    <div class="item-name">${item.name}</div>
+                                    <div class="item-price">₺${item.price}</div>
+                                </div>
+                                <div class="item-description">${item.description || ''}</div>
+                                <div class="item-actions">
+                                    <div class="quantity-control">
+                                        <button class="qty-btn" onclick="changeQuantity('${item.id}', -1)">-</button>
+                                        <span class="qty-display" id="qty-${item.id}">1</span>
+                                        <button class="qty-btn" onclick="changeQuantity('${item.id}', 1)">+</button>
+                                    </div>
+                                    <button class="add-to-cart" onclick="handleAddToCartClick('${item.id}')">Sepete Ekle</button>
+                                </div>
+                            </div>
+                        `;
+                        catDiv.appendChild(itemDiv);
+                    });
+                    menuContent.appendChild(catDiv);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        window.changeQuantity = function(itemId, change) {
+            quantities[itemId] = (quantities[itemId] || 1) + change;
+            if (quantities[itemId] < 1) quantities[itemId] = 1;
+            document.getElementById(`qty-${itemId}`).textContent = quantities[itemId];
+        };
+        
+        window.handleAddToCartClick = function(itemId) {
+            if (window.isBlocked) return;
+            const item = productsMap[itemId];
+            if (!item) return;
+
+            if ((item.variants && item.variants.length > 0) || (item.optionGroups && item.optionGroups.length > 0)) {
+                selectedProductForCart = item;
+                openCustomerModal(item);
+            } else {
+                addToCartDirect(item, item.name, item.price, null);
+            }
+        };
+
+        function openCustomerModal(item) {
+            document.getElementById('modalProdName').textContent = item.name;
+            const body = document.getElementById('modalOptionsBody');
+            body.innerHTML = '';
+
+            if (item.variants && item.variants.length > 0) {
+                let html = `<span class="option-group-title">Boyut Seçimi</span><div class="option-chips">`;
+                item.variants.forEach((v, idx) => {
+                    html += `
+                        <label class="option-chip">
+                            <input type="radio" name="selectedVariant" value="${idx}" ${idx===0?'checked':''}>
+                            ${v.name} <span style="color:#f2994a; font-weight:600;">(+₺${v.priceDiff})</span>
+                        </label>
+                    `;
+                });
+                html += `</div>`;
+                body.innerHTML += html;
+            }
+
+            if (item.optionGroups && item.optionGroups.length > 0) {
+                item.optionGroups.forEach((g, gIdx) => {
+                    let html = `<span class="option-group-title">${g.title}</span><div class="option-chips">`;
+                    g.options.forEach((opt, oIdx) => {
+                        html += `
+                            <label class="option-chip">
+                                <input type="radio" name="optGroup_${gIdx}" value="${opt}" ${oIdx===0?'checked':''}>
+                                ${opt}
+                            </label>
+                        `;
+                    });
+                    html += `</div>`;
+                    body.innerHTML += html;
+                });
+            }
+
+            document.getElementById('customerOptionModal').style.display = 'flex';
+        }
+
+        window.confirmAddToCart = function() {
+            const item = selectedProductForCart;
+            let finalPrice = item.price;
+            let selectedOptionsText = [];
+
+            if (item.variants && item.variants.length > 0) {
+                const checkedVar = document.querySelector('input[name="selectedVariant"]:checked');
+                if (checkedVar) {
+                    const vObj = item.variants[checkedVar.value];
+                    finalPrice += vObj.priceDiff;
+                    selectedOptionsText.push(vObj.name);
+                }
+            }
+
+            if (item.optionGroups && item.optionGroups.length > 0) {
+                item.optionGroups.forEach((g, gIdx) => {
+                    const checkedOpt = document.querySelector(`input[name="optGroup_${gIdx}"]:checked`);
+                    if (checkedOpt) selectedOptionsText.push(checkedOpt.value);
+                });
+            }
+
+            const customName = selectedOptionsText.length > 0 ? `${item.name} (${selectedOptionsText.join(', ')})` : item.name;
+            const uniqueKey = `${item.id}_${selectedOptionsText.join('_')}`;
+
+            addToCartDirect(item, customName, finalPrice, uniqueKey);
+            document.getElementById('customerOptionModal').style.display = 'none';
+        };
+
+        function addToCartDirect(item, displayName, price, uniqueKey) {
+            const cartKey = uniqueKey || item.id;
+            const quantity = quantities[item.id] || 1;
+
+            if (cart[cartKey]) {
+                cart[cartKey].quantity += quantity;
+            } else {
+                cart[cartKey] = { name: displayName, price: price, quantity: quantity };
+            }
+            quantities[item.id] = 1;
+            if(document.getElementById(`qty-${item.id}`)) document.getElementById(`qty-${item.id}`).textContent = 1;
+            updateCartSummary();
+        }
+        
+        window.updateCartSummary = function() {
+            let totalItems = 0;
+            let totalPrice = 0;
+            Object.values(cart).forEach(item => {
+                totalItems += item.quantity;
+                totalPrice += item.quantity * item.price;
+            });
+            
+            const cartSummary = document.getElementById('cartSummary');
+            const cartInfo = document.getElementById('cartInfo');
+            if (totalItems > 0) {
+                cartInfo.textContent = `Sepet: ${totalItems} ürün - ₺${totalPrice}`;
+                cartSummary.classList.add('show');
+            } else {
+                cartSummary.classList.remove('show');
+            }
+        };
+        
+        window.clearCart = function() {
+            cart = {};
+            document.querySelectorAll('.qty-display').forEach(el => el.textContent = '1');
+            updateCartSummary();
+        };
+        
+        // SİPARİŞ VER ANINDA SON GÜVENLİK KONTROLÜ
+        window.placeOrder = async function() {
+            if (window.isBlocked || sessionStorage.getItem('oturumBitti') === 'true') {
+                if (typeof kilitleEkrani === 'function') kilitleEkrani();
+                alert("Oturum süreniz dolduğu için sipariş verilemiyor. Lütfen QR kodu tekrar okutun.");
+                return;
+            }
+
+            const girisZamani = sessionStorage.getItem('girisZamani');
+            if (girisZamani) {
+                const gecenSureDakika = (Date.now() - parseInt(girisZamani)) / (1000 * 60);
+                if (gecenSureDakika > SURE_SINIRI_DAKIKA) {
+                    if (typeof kilitleEkrani === 'function') kilitleEkrani();
+                    alert("Oturum süreniz dolduğu için siparişiniz iptal edildi.");
+                    return;
+                }
+            }
+
+            if (Object.keys(cart).length === 0) { alert('Sepetiniz boş!'); return; }
+            
+            const orderData = {
+                tableNumber: tableNumber,
+                items: cart,
+                timestamp: new Date().toLocaleString('tr-TR'),
+                totalPrice: Object.values(cart).reduce((total, item) => total + (item.quantity * item.price), 0),
+                completed: false,
+                createdAt: new Date()
+            };
+            
+            try {
+                await addDoc(collection(db, "orders"), orderData);
+                document.getElementById('successMessage').style.display = 'block';
+                clearCart();
+                window.scrollTo(0, 0);
+                setTimeout(() => { document.getElementById('successMessage').style.display = 'none'; }, 4000);
+            } catch (error) { alert("Sipariş gönderilemedi."); }
+        };
+
+        window.openMenu = () => { if(!window.isBlocked) { document.getElementById('sideMenu').classList.add('open'); document.getElementById('menuOverlay').classList.add('show'); } };
+        window.closeMenu = () => { document.getElementById('sideMenu').classList.remove('open'); document.getElementById('menuOverlay').classList.remove('show'); };
+        window.scrollToMenu = () => { closeMenu(); window.scrollTo({top: 0, behavior: 'smooth'}); };
+        window.showWifiInfo = () => { alert('📶 WiFi Ağı: Ziferblat_Guest\nŞifre: cafe2026'); };
+        window.showContactInfo = () => { alert('📞 İletişim / Rezervasyon: (0212) 555 9090'); };
+
+        if (!window.isBlocked) {
+            loadMenu();
+        }
+    </script>
+</body>
+</html>
