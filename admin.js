@@ -116,9 +116,6 @@ const CLOUDINARY_CLOUD_NAME = "dqlojvwme";
 const CLOUDINARY_UPLOAD_PRESET = "kafe_preset"; 
 
 
-
-const app = initializeApp(firebaseConfig);
-
 const db = getFirestore(app);
 
 
