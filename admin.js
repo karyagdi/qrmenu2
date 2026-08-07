@@ -107,6 +107,7 @@ async function checkPassword() {
 
 
 const firebaseConfig = window.firebaseConfig;
+<script type="module" src="admin.js"></script>
 
 const app = initializeApp(firebaseConfig);
 
