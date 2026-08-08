@@ -476,22 +476,19 @@
         
         // SİPARİŞ VER ANINDA SON GÜVENLİK KONTROLÜ
         window.placeOrder = async function() {
-            if (window.isBlocked || sessionStorage.getItem('oturumBitti') === 'true') {
-                if (typeof kilitleEkrani === 'function') kilitleEkrani();
-                alert("Oturum süreniz dolduğu için sipariş verilemiyor. Lütfen QR kodu tekrar okutun.");
-                return;
-            }
+            if (
+    window.isBlocked ||
+    !oturumuKontrolEt()
+) {
+    window.kilitleEkrani();
 
-            const girisZamani = sessionStorage.getItem('girisZamani');
-            if (girisZamani) {
-                const gecenSureDakika = (Date.now() - parseInt(girisZamani)) / (1000 * 60);
-                if (gecenSureDakika > SURE_SINIRI_DAKIKA) {
-                    if (typeof kilitleEkrani === 'function') kilitleEkrani();
-                    alert("Oturum süreniz dolduğu için siparişiniz iptal edildi.");
-                    return;
-                }
-            }
+    alert(
+        "Oturum süreniz dolduğu için sipariş verilemiyor. " +
+        "Lütfen QR kodu tekrar okutun."
+    );
 
+    return;
+}
             if (Object.keys(cart).length === 0) { alert('Sepetiniz boş!'); return; }
             
             const orderData = {
