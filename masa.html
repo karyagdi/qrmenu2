@@ -84,7 +84,7 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const masaNo = urlParams.get('no');
-    const resetIstegi = urlParams.get('reset') === '50';
+    const resetIstegi = urlParams.get('reset') === '1';
 
     const oturumKey = masaNo
         ? `masaOturumu_${masaNo}`
