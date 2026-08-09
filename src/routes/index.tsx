@@ -380,27 +380,21 @@ function Landing() {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                <p className="text-muted-foreground">
-                  KafeQR Demo Lokasyonu
-                  <br />
-                  İstiklal Caddesi No: 42, Beyoğlu
-                  <br />
-                  İstanbul, Türkiye
-                </p>
+               <p className="text-muted-foreground">
+  Türkiye
+</p>
 
                 <div className="aspect-video overflow-hidden rounded-xl border border-border bg-muted">
-                  <iframe
-                    title="KafeQR lokasyonu"
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3011.595132543596!2d28.978358315412!3d41.037002979297!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14cab7669c9f4883%3A0xcc953f1a2d6f0b88!2s%C4%B0stiklal%20Caddesi!5e0!3m2!1str!2str!4v1620000000000!5m2!1str!2str"
-                    width="100%"
-                    height="100%"
-                    style={{
-                      border: 0,
-                    }}
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                </div>
+  <iframe
+    title="Türkiye"
+    src="https://www.google.com/maps?q=Türkiye&z=5&output=embed"
+    width="100%"
+    height="100%"
+    style={{ border: 0 }}
+    loading="lazy"
+    referrerPolicy="no-referrer-when-downgrade"
+  />
+</div>
               </CardContent>
             </Card>
 
