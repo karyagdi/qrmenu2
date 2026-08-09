@@ -143,17 +143,17 @@ function Landing() {
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
-
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-border/80 bg-background/60 transition-all hover:-translate-y-0.5 hover:bg-secondary"
-                asChild
-              >
-                <a href="/masa?no=1&reset=1">
-                  Masadan sipariş ver
-                </a>
-              </Button>
+<Button
+  variant="outline"
+  size="lg"
+  className="border-border/80 bg-background/60 transition-all hover:-translate-y-0.5 hover:bg-secondary"
+  asChild
+>
+  <Link to="/menu">
+    Menüyü görüntüle
+  </Link>
+</Button>
+          
             </div>
 
             <div className="animation-delay-1000 mt-10 grid animate-fade-in-up grid-cols-3 gap-4 border-t border-border pt-6">
