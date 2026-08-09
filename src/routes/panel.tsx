@@ -3,16 +3,74 @@ import { useEffect, useMemo, useState } from "react";
 import { SiteNav } from "@/components/cafe/site-nav";
 import { getFirebaseClient } from "@/lib/firebase-client";
 
-type Item={name:string;quantity:number;price:number};
-type Order={id:string;tableNumber?:number|string;items?:Record<string,Item>;timestamp?:string;createdAt?:any;completedAt?:any;totalPrice?:number;status?:string;completed?:boolean};
-type Variant={name:string;priceDiff:number}; type Opt={title:string;options:string[]};
-type Product={id:string;name:string;category?:string;price:number;description?:string;imageUrl?:string;variants?:Variant[];optionGroups?:Opt[]};
-type Table={id:string;tableNumber:number|string;tableName?:string}; type View="active"|"kasa"|"completed"|"products"|"tables";
-const empty={name:"",category:"",price:"",description:"",imageUrl:"",variants:[] as Variant[],optionGroups:[] as Opt[]};
+type Item = {
+  name: string;
+  quantity: number;
+  price: number;
+};
+
+type Order = {
+  id: string;
+  tableNumber?: number | string;
+  items?: Record<string, Item>;
+  timestamp?: string;
+  createdAt?: any;
+  completedAt?: any;
+  totalPrice?: number;
+  status?: string;
+  completed?: boolean;
+};
+
+type Variant = {
+  name: string;
+  priceDiff: number;
+};
+
+type Opt = {
+  title: string;
+  options: string[];
+};
+
+type Product = {
+  id: string;
+  name: string;
+  category?: string;
+  price: number;
+  description?: string;
+  imageUrl?: string;
+  variants?: Variant[];
+  optionGroups?: Opt[];
+};
+
+type Table = {
+  id: string;
+  tableNumber: number | string;
+  tableName?: string;
+};
+
+type View =
+  | "active"
+  | "kasa"
+  | "completed"
+  | "products"
+  | "tables";
+
+const emptyProduct = {
+  name: "",
+  category: "",
+  price: "",
+  description: "",
+  imageUrl: "",
+  variants: [] as Variant[],
+  optionGroups: [] as Opt[],
+};
+
 export const Route = createFileRoute("/panel")({
   head: () => ({
     meta: [
-      { title: "Kafe Yönetim Paneli" },
+      {
+        title: "Kafe Yönetim Paneli",
+      },
       {
         name: "description",
         content: "Kafe yönetim paneli",
@@ -21,27 +79,1805 @@ export const Route = createFileRoute("/panel")({
   }),
   component: Panel,
 });
-function dateOf(o:Order){for(const v of [o.completedAt,o.createdAt]){if(v?.toDate)return v.toDate();if(v?.toMillis)return new Date(v.toMillis());if(v){const d=new Date(v);if(!isNaN(+d))return d}}if(o.timestamp){const m=o.timestamp.match(/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));const d=new Date(o.timestamp);if(!isNaN(+d))return d}return null}
-function isCompleted(o:Order){
- const c:any=o.completed;
- if(c===true||c===1||String(c).toLowerCase()==="true"||String(c)==="1")return true;
- const st=(o.status||"").trim().toLocaleLowerCase("tr-TR");
- return ["ödendi","tamamlandı","tamamlandi","completed","kapandı","kapandi"].includes(st);
+
+function dateOf(order: Order) {
+  const values = [
+    order.completedAt,
+    order.createdAt,
+  ];
+
+  for (const value of values) {
+    if (value?.toDate) {
+      return value.toDate();
+    }
+
+    if (value?.toMillis) {
+      return new Date(value.toMillis());
+    }
+
+    if (value) {
+      const date = new Date(value);
+
+      if (!isNaN(date.getTime())) {
+        return date;
+      }
+    }
+  }
+
+  if (order.timestamp) {
+    const match = order.timestamp.match(
+      /(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/
+    );
+
+    if (match) {
+      return new Date(
+        Number(match[3]),
+        Number(match[2]) - 1,
+        Number(match[1]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6] || 0)
+      );
+    }
+
+    const date = new Date(order.timestamp);
+
+    if (!isNaN(date.getTime())) {
+      return date;
+    }
+  }
+
+  return null;
 }
-function Panel(){const nav=useNavigate();const[orders,setOrders]=useState<Order[]>([]),[products,setProducts]=useState<Product[]>([]),[tables,setTables]=useState<Table[]>([]),[view,setView]=useState<View>("active"),[err,setErr]=useState(""),[productOpen,setProductOpen]=useState(false),[editId,setEditId]=useState<string|null>(null),[form,setForm]=useState<any>(empty),[file,setFile]=useState<File|null>(null),[tableNo,setTableNo]=useState(""),[tableName,setTableName]=useState(""),[start,setStart]=useState(""),[end,setEnd]=useState("");
- useEffect(()=>{if(sessionStorage.getItem("adminAuth")!=="true"||sessionStorage.getItem("userRole")!=="admin"){nav({to:"/giris"});return}let u1:any,u2:any,u3:any;getFirebaseClient().then(({db,firestore:f})=>{u1=f.onSnapshot(f.collection(db,"orders"),(s:any)=>{const a:Order[]=[];s.forEach((d:any)=>a.push({id:d.id,...d.data()}));setOrders(a)});u2=f.onSnapshot(f.collection(db,"products"),(s:any)=>{const a:Product[]=[];s.forEach((d:any)=>a.push({id:d.id,...d.data()}));setProducts(a)});u3=f.onSnapshot(f.collection(db,"tables"),(s:any)=>{const a:Table[]=[];s.forEach((d:any)=>a.push({id:d.id,...d.data()}));setTables(a.sort((a,b)=>Number(a.tableNumber)-Number(b.tableNumber)))});}).catch(e=>setErr(e.message));return()=>{u1?.();u2?.();u3?.()}},[nav]);
- const shown=useMemo(()=>orders.filter(o=>view==="active"?!isCompleted(o)&&o.status!=="Kasada":view==="kasa"?!isCompleted(o)&&o.status==="Kasada":view==="completed"?isCompleted(o):true).filter(o=>{if(view!=="completed")return true;const d=dateOf(o);if(!d)return !start&&!end;if(start&&d<new Date(start))return false;if(end&&d>new Date(end))return false;return true}).sort((a,b)=>(dateOf(b)?.getTime()||0)-(dateOf(a)?.getTime()||0)),[orders,view,start,end]);
- const revenue=orders.reduce((s,o)=>s+(Number(o.totalPrice)||0),0);const pending=orders.filter(o=>!isCompleted(o)).length;
- async function status(id:string,s:string){const{db,firestore:f}=await getFirebaseClient();const data:any={status:s};if(s==="Ödendi"){data.completed=true;data.completedAt=new Date()}await f.updateDoc(f.doc(db,"orders",id),data)}
- async function remove(col:string,id:string){if(!confirm("Silinsin mi?"))return;const{db,firestore:f}=await getFirebaseClient();await f.deleteDoc(f.doc(db,col,id))}
- function edit(p?:Product){if(p){setEditId(p.id);setForm({name:p.name,category:p.category||"",price:String(p.price),description:p.description||"",imageUrl:p.imageUrl||"",variants:p.variants||[],optionGroups:p.optionGroups||[]})}else{setEditId(null);setForm(empty)}setFile(null);setProductOpen(true)}
- async function saveProduct(){if(!form.name||!form.price)return alert("Ürün adı ve fiyat zorunlu.");let imageUrl=form.imageUrl;if(file){const fd=new FormData();fd.append("file",file);fd.append("upload_preset","kafe_preset");const r=await fetch("https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",{method:"POST",body:fd});const j=await r.json();if(j.secure_url)imageUrl=j.secure_url}const data={name:form.name,category:form.category||"Genel",price:Number(form.price),description:form.description,imageUrl,variants:form.variants,optionGroups:form.optionGroups};const{db,firestore:f}=await getFirebaseClient();editId?await f.updateDoc(f.doc(db,"products",editId),data):await f.addDoc(f.collection(db,"products"),data);setProductOpen(false)}
- async function addTable(){if(!tableNo)return;const{db,firestore:f}=await getFirebaseClient();await f.addDoc(f.collection(db,"tables"),{tableNumber:Number(tableNo),tableName:tableName||`Masa ${tableNo}`});setTableNo("");setTableName("")}
- function printQR(){const w=window.open("","_blank");if(!w)return;const base=location.origin;w.document.write(`<html><body style="font-family:Arial;text-align:center"><h2>Masa QR Kodları</h2>${tables.map(t=>{const link=`${base}/masa?no=${t.tableNumber}&reset=1`;const qr=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(link)}`;return `<div style="display:inline-block;border:2px dashed #333;padding:20px;margin:15px"><h3>${t.tableName||`Masa ${t.tableNumber}`}</h3><img src="${qr}" width="180"><p>Masa ${t.tableNumber}</p></div>`}).join("")}</body></html>`);w.document.close();setTimeout(()=>w.print(),1000)}
- function csv(){let s="Masa,Tarih,Urun,Adet,Fiyat,Toplam,Durum\n";orders.forEach(o=>Object.values(o.items||{}).forEach(i=>s+=`${o.tableNumber},"${o.timestamp||""}","${i.name}",${i.quantity},${i.price},${i.quantity*i.price},${o.status||"Bekliyor"}\n`));const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+s],{type:"text/csv"}));a.download="siparisler.csv";a.click()}
- return <><SiteNav/><main className="mx-auto max-w-7xl px-4 py-8 sm:px-6"><header className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold">Kafe Yönetim Paneli</h1><p className="mt-1 text-muted-foreground">Canlı Firebase yönetimi</p></div><div className="flex gap-2"><button onClick={csv} className="rounded-xl border px-4 py-2 text-sm font-semibold">CSV Rapor</button><button onClick={()=>{sessionStorage.clear();nav({to:"/giris"})}} className="rounded-xl border px-4 py-2 text-sm">Çıkış</button></div></header>{err&&<p className="mb-4 rounded-xl bg-destructive/10 p-3 text-destructive">{err}</p>}<section className="grid gap-4 sm:grid-cols-3"><Stat n={orders.length} t="Toplam sipariş"/><Stat n={pending} t="Aktif sipariş"/><Stat n={`₺${revenue.toFixed(2)}`} t="Toplam gelir"/></section><nav className="my-6 flex flex-wrap gap-2">{([["active","Yeni Siparişler"],["kasa","Kasa"],["completed","Tamamlananlar"],["products","Ürünler"],["tables","Masalar & QR"]] as [View,string][]).map(([v,t])=><button key={v} onClick={()=>setView(v)} className={`rounded-full px-4 py-2 text-sm font-semibold ${view===v?"bg-primary text-primary-foreground":"bg-muted"}`}>{t}</button>)}</nav>
- {view==="products"?<section><div className="mb-4 flex justify-between"><h2 className="text-xl font-bold">Ürünler ({products.length})</h2><button onClick={()=>edit()} className="rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground">+ Ürün Ekle</button></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.map(p=><article key={p.id} className="card-soft p-4">{p.imageUrl&&<img src={p.imageUrl} className="mb-3 h-36 w-full rounded-xl object-cover"/>}<h3 className="font-bold">{p.name}</h3><p className="text-sm text-muted-foreground">{p.category} · ₺{p.price}</p><div className="mt-4 flex gap-2"><button onClick={()=>edit(p)} className="rounded-lg bg-muted px-3 py-2 text-sm">Düzenle</button><button onClick={()=>remove("products",p.id)} className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">Sil</button></div></article>)}</div></section>:view==="tables"?<section><div className="card-soft mb-5 grid gap-3 p-5 sm:grid-cols-[1fr_2fr_auto]"><input value={tableNo} onChange={e=>setTableNo(e.target.value)} type="number" placeholder="Masa no" className="rounded-xl border bg-background px-3 py-2"/><input value={tableName} onChange={e=>setTableName(e.target.value)} placeholder="Masa adı / konumu" className="rounded-xl border bg-background px-3 py-2"/><button onClick={addTable} className="rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground">Masa Ekle</button></div><div className="mb-4 flex justify-between"><h2 className="text-xl font-bold">Masalar ({tables.length})</h2><button onClick={printQR} className="rounded-xl border px-4 py-2 font-semibold">Tüm QR'ları Yazdır</button></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{tables.map(t=>{const link=`${location.origin}/masa?no=${t.tableNumber}&reset=1`;return <article key={t.id} className="card-soft p-4 text-center"><img className="mx-auto mb-2 size-28" src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(link)}`}/><b>{t.tableName||`Masa ${t.tableNumber}`}</b><p className="text-sm text-muted-foreground">Masa {t.tableNumber}</p><button onClick={()=>remove("tables",t.id)} className="mt-3 text-sm font-semibold text-destructive">Sil</button></article>})}</div></section>:<section>{view==="completed"&&<div className="card-soft mb-4 grid gap-3 p-4 sm:grid-cols-3"><input type="datetime-local" value={start} onChange={e=>setStart(e.target.value)} className="rounded-xl border bg-background px-3 py-2"/><input type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)} className="rounded-xl border bg-background px-3 py-2"/><button onClick={()=>{setStart("");setEnd("")}} className="rounded-xl bg-muted px-3 py-2">Filtreyi Temizle</button></div>}<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{shown.map(o=><OrderCard key={o.id} o={o} view={view} status={status} remove={()=>remove("orders",o.id)}/>)}</div>{shown.length===0&&<p className="card-soft p-12 text-center text-muted-foreground">Sipariş bulunmuyor.</p>}</section>}
- {productOpen&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"><div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-background p-6"><h2 className="text-xl font-bold">{editId?"Ürünü Düzenle":"Yeni Ürün"}</h2><div className="mt-4 grid gap-3"><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Ürün adı" className="rounded-xl border bg-background px-3 py-2"/><input value={form.category} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Kategori" className="rounded-xl border bg-background px-3 py-2"/><input value={form.price} onChange={e=>setForm({...form,price:e.target.value})} type="number" placeholder="Fiyat" className="rounded-xl border bg-background px-3 py-2"/><textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Açıklama" className="rounded-xl border bg-background px-3 py-2"/><input type="file" accept="image/*" onChange={e=>setFile(e.target.files?.[0]||null)}/><Editor title="Varyantlar" rows={form.variants} setRows={(x:any)=>setForm({...form,variants:x})} variant/><Editor title="Ek tercih grupları" rows={form.optionGroups} setRows={(x:any)=>setForm({...form,optionGroups:x})}/><div className="flex gap-2"><button onClick={saveProduct} className="flex-1 rounded-xl bg-primary p-3 font-semibold text-primary-foreground">Kaydet</button><button onClick={()=>setProductOpen(false)} className="rounded-xl bg-muted px-5">İptal</button></div></div></div></div>}</main></>}
-function Stat({n,t}:{n:any,t:string}){return <div className="card-soft p-5"><div className="text-2xl font-bold">{n}</div><div className="text-sm text-muted-foreground">{t}</div></div>}
-function OrderCard({o,view,status,remove}:{o:Order;view:View;status:(id:string,s:string)=>void;remove:()=>void}){return <article className="card-soft p-5"><div className="flex justify-between"><b className="rounded-full bg-primary px-3 py-1 text-primary-foreground">Masa {o.tableNumber}</b><b className="text-sm">{o.status||"Bekliyor"}</b></div><p className="my-3 text-xs text-muted-foreground">{dateOf(o)?.toLocaleString("tr-TR")||o.timestamp}</p>{Object.values(o.items||{}).map((i,k)=><div key={k} className="flex justify-between border-b border-dashed py-1 text-sm"><span>{i.name} ({i.quantity}x)</span><span>₺{i.price*i.quantity}</span></div>)}<div className="mt-3 flex justify-between font-bold"><span>Toplam</span><span>₺{o.totalPrice||0}</span></div><div className="mt-4 flex flex-wrap gap-2">{view==="active"&&<><button onClick={()=>status(o.id,"Hazırlanıyor")} className="rounded-lg bg-info px-2 py-2 text-xs font-semibold text-info-foreground">Hazırlanıyor</button><button onClick={()=>status(o.id,"Hazır")} className="rounded-lg bg-warning px-2 py-2 text-xs font-semibold text-warning-foreground">Hazır</button><button onClick={()=>status(o.id,"Kasada")} className="rounded-lg bg-destructive px-2 py-2 text-xs font-semibold text-destructive-foreground">Kasaya Gönder</button></>}{view==="kasa"&&<button onClick={()=>status(o.id,"Ödendi")} className="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground">Ödendi (Kapat)</button>}<button onClick={remove} className="rounded-lg bg-muted px-3 py-2 text-xs text-destructive">Sil</button></div></article>}
-function Editor({title,rows,setRows,variant=false}:{title:string;rows:any[];setRows:(r:any[])=>void;variant?:boolean}){return <div className="rounded-xl border p-3"><div className="mb-2 flex justify-between"><b>{title}</b><button onClick={()=>setRows([...rows,variant?{name:"",priceDiff:0}:{title:"",options:[]}])} className="text-sm font-semibold text-primary">+ Ekle</button></div>{rows.map((r,i)=><div key={i} className="mb-2 flex gap-2">{variant?<><input value={r.name} onChange={e=>{const a=[...rows];a[i]={...r,name:e.target.value};setRows(a)}} placeholder="Ad" className="min-w-0 flex-1 rounded-lg border px-2 py-1"/><input value={r.priceDiff} onChange={e=>{const a=[...rows];a[i]={...r,priceDiff:Number(e.target.value)};setRows(a)}} type="number" placeholder="Fark" className="w-24 rounded-lg border px-2 py-1"/></>:<><input value={r.title} onChange={e=>{const a=[...rows];a[i]={...r,title:e.target.value};setRows(a)}} placeholder="Grup" className="w-1/3 rounded-lg border px-2 py-1"/><input value={(r.options||[]).join(", ")} onChange={e=>{const a=[...rows];a[i]={...r,options:e.target.value.split(",").map((x:string)=>x.trim()).filter(Boolean)};setRows(a)}} placeholder="Az, Orta, Çok" className="min-w-0 flex-1 rounded-lg border px-2 py-1"/></>}<button onClick={()=>setRows(rows.filter((_,x)=>x!==i))} className="text-destructive">×</button></div>)}</div>}
+
+function isCompleted(order: Order) {
+  const completed: any = order.completed;
+
+  if (
+    completed === true ||
+    completed === 1 ||
+    String(completed).toLowerCase() === "true" ||
+    String(completed) === "1"
+  ) {
+    return true;
+  }
+
+  const status = (order.status || "")
+    .trim()
+    .toLocaleLowerCase("tr-TR");
+
+  return [
+    "ödendi",
+    "tamamlandı",
+    "tamamlandi",
+    "completed",
+    "kapandı",
+    "kapandi",
+  ].includes(status);
+}
+
+function Panel() {
+  const navigate = useNavigate();
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+
+  const [view, setView] =
+    useState<View>("active");
+
+  const [error, setError] = useState("");
+
+  const [productOpen, setProductOpen] =
+    useState(false);
+
+  const [editId, setEditId] =
+    useState<string | null>(null);
+
+  const [form, setForm] =
+    useState<any>(emptyProduct);
+
+  const [file, setFile] =
+    useState<File | null>(null);
+
+  const [tableNo, setTableNo] =
+    useState("");
+
+  const [tableName, setTableName] =
+    useState("");
+
+  const [start, setStart] =
+    useState("");
+
+  const [end, setEnd] =
+    useState("");
+
+  useEffect(() => {
+    if (
+      sessionStorage.getItem("adminAuth") !== "true" ||
+      sessionStorage.getItem("userRole") !== "admin"
+    ) {
+      navigate({
+        to: "/giris",
+      });
+
+      return;
+    }
+
+    let ordersUnsub: any;
+    let productsUnsub: any;
+    let tablesUnsub: any;
+
+    getFirebaseClient()
+      .then(({ db, firestore }) => {
+        ordersUnsub = firestore.onSnapshot(
+          firestore.collection(db, "orders"),
+          (snapshot: any) => {
+            const list: Order[] = [];
+
+            snapshot.forEach((doc: any) => {
+              list.push({
+                id: doc.id,
+                ...doc.data(),
+              });
+            });
+
+            setOrders(list);
+          },
+          (err: any) => {
+            setError(err.message);
+          }
+        );
+
+        productsUnsub = firestore.onSnapshot(
+          firestore.collection(
+            db,
+            "products"
+          ),
+          (snapshot: any) => {
+            const list: Product[] = [];
+
+            snapshot.forEach((doc: any) => {
+              list.push({
+                id: doc.id,
+                ...doc.data(),
+              });
+            });
+
+            setProducts(list);
+          },
+          (err: any) => {
+            setError(err.message);
+          }
+        );
+
+        tablesUnsub = firestore.onSnapshot(
+          firestore.collection(
+            db,
+            "tables"
+          ),
+          (snapshot: any) => {
+            const list: Table[] = [];
+
+            snapshot.forEach((doc: any) => {
+              list.push({
+                id: doc.id,
+                ...doc.data(),
+              });
+            });
+
+            list.sort(
+              (a, b) =>
+                Number(a.tableNumber) -
+                Number(b.tableNumber)
+            );
+
+            setTables(list);
+          },
+          (err: any) => {
+            setError(err.message);
+          }
+        );
+      })
+      .catch((err) => {
+        setError(err.message);
+      });
+
+    return () => {
+      ordersUnsub?.();
+      productsUnsub?.();
+      tablesUnsub?.();
+    };
+  }, [navigate]);
+
+  const shown = useMemo(() => {
+    let result = orders.filter((order) => {
+      if (view === "active") {
+        return (
+          !isCompleted(order) &&
+          order.status !== "Kasada"
+        );
+      }
+
+      if (view === "kasa") {
+        return (
+          !isCompleted(order) &&
+          order.status === "Kasada"
+        );
+      }
+
+      if (view === "completed") {
+        return isCompleted(order);
+      }
+
+      return true;
+    });
+
+    if (view === "completed") {
+      result = result.filter((order) => {
+        const date = dateOf(order);
+
+        if (!date) {
+          return !start && !end;
+        }
+
+        if (
+          start &&
+          date < new Date(start)
+        ) {
+          return false;
+        }
+
+        if (
+          end &&
+          date > new Date(end)
+        ) {
+          return false;
+        }
+
+        return true;
+      });
+    }
+
+    result.sort((a, b) => {
+      const aTime =
+        dateOf(a)?.getTime() || 0;
+
+      const bTime =
+        dateOf(b)?.getTime() || 0;
+
+      return bTime - aTime;
+    });
+
+    return result;
+  }, [
+    orders,
+    view,
+    start,
+    end,
+  ]);
+
+  const revenue =
+    orders.reduce(
+      (sum, order) =>
+        sum +
+        (Number(order.totalPrice) || 0),
+      0
+    );
+
+  const pending =
+    orders.filter(
+      (order) =>
+        !isCompleted(order)
+    ).length;
+
+  async function updateStatus(
+    id: string,
+    newStatus: string
+  ) {
+    try {
+      const { db, firestore } =
+        await getFirebaseClient();
+
+      const data: any = {
+        status: newStatus,
+      };
+
+      if (newStatus === "Ödendi") {
+        data.completed = true;
+        data.completedAt =
+          new Date();
+      }
+
+      await firestore.updateDoc(
+        firestore.doc(
+          db,
+          "orders",
+          id
+        ),
+        data
+      );
+    } catch (err: any) {
+      alert(
+        "Sipariş güncellenemedi: " +
+          err.message
+      );
+    }
+  }
+
+  async function remove(
+    collectionName: string,
+    id: string
+  ) {
+    if (
+      !confirm(
+        "Silmek istediğinize emin misiniz?"
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const { db, firestore } =
+        await getFirebaseClient();
+
+      await firestore.deleteDoc(
+        firestore.doc(
+          db,
+          collectionName,
+          id
+        )
+      );
+    } catch (err: any) {
+      alert(
+        "Silme işlemi başarısız: " +
+          err.message
+      );
+    }
+  }
+
+  function editProduct(
+    product?: Product
+  ) {
+    if (product) {
+      setEditId(product.id);
+
+      setForm({
+        name: product.name,
+        category:
+          product.category || "",
+        price: String(
+          product.price
+        ),
+        description:
+          product.description || "",
+        imageUrl:
+          product.imageUrl || "",
+        variants:
+          product.variants || [],
+        optionGroups:
+          product.optionGroups || [],
+      });
+    } else {
+      setEditId(null);
+
+      setForm({
+        ...emptyProduct,
+        variants: [],
+        optionGroups: [],
+      });
+    }
+
+    setFile(null);
+    setProductOpen(true);
+  }
+
+  async function saveProduct() {
+    if (
+      !form.name ||
+      !form.price
+    ) {
+      alert(
+        "Ürün adı ve fiyat zorunludur."
+      );
+
+      return;
+    }
+
+    try {
+      let imageUrl =
+        form.imageUrl;
+
+      if (file) {
+        const formData =
+          new FormData();
+
+        formData.append(
+          "file",
+          file
+        );
+
+        formData.append(
+          "upload_preset",
+          "kafe_preset"
+        );
+
+        const response =
+          await fetch(
+            "https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",
+            {
+              method: "POST",
+              body: formData,
+            }
+          );
+
+        const data =
+          await response.json();
+
+        if (data.secure_url) {
+          imageUrl =
+            data.secure_url;
+        }
+      }
+
+      const productData = {
+        name: form.name,
+        category:
+          form.category ||
+          "Genel",
+        price: Number(
+          form.price
+        ),
+        description:
+          form.description,
+        imageUrl,
+        variants:
+          form.variants,
+        optionGroups:
+          form.optionGroups,
+      };
+
+      const { db, firestore } =
+        await getFirebaseClient();
+
+      if (editId) {
+        await firestore.updateDoc(
+          firestore.doc(
+            db,
+            "products",
+            editId
+          ),
+          productData
+        );
+      } else {
+        await firestore.addDoc(
+          firestore.collection(
+            db,
+            "products"
+          ),
+          productData
+        );
+      }
+
+      setProductOpen(false);
+    } catch (err: any) {
+      alert(
+        "Ürün kaydedilemedi: " +
+          err.message
+      );
+    }
+  }
+
+  async function addTable() {
+    if (!tableNo) {
+      alert(
+        "Masa numarası giriniz."
+      );
+
+      return;
+    }
+
+    try {
+      const { db, firestore } =
+        await getFirebaseClient();
+
+      await firestore.addDoc(
+        firestore.collection(
+          db,
+          "tables"
+        ),
+        {
+          tableNumber:
+            Number(tableNo),
+
+          tableName:
+            tableName ||
+            `Masa ${tableNo}`,
+        }
+      );
+
+      setTableNo("");
+      setTableName("");
+    } catch (err: any) {
+      alert(
+        "Masa eklenemedi: " +
+          err.message
+      );
+    }
+  }
+
+  function printQR() {
+    const printWindow =
+      window.open(
+        "",
+        "_blank"
+      );
+
+    if (!printWindow) {
+      return;
+    }
+
+    const baseUrl =
+      location.origin;
+
+    const cards =
+      tables
+        .map((table) => {
+          const link =
+            `${baseUrl}/masa?no=` +
+            `${table.tableNumber}&reset=1`;
+
+          const qr =
+            "https://api.qrserver.com/v1/create-qr-code/" +
+            "?size=200x200&data=" +
+            encodeURIComponent(
+              link
+            );
+
+          return `
+            <div
+              style="
+                display:inline-block;
+                border:2px dashed #333;
+                padding:20px;
+                margin:15px;
+                border-radius:12px;
+              "
+            >
+              <h3>
+                ${
+                  table.tableName ||
+                  `Masa ${table.tableNumber}`
+                }
+              </h3>
+
+              <img
+                src="${qr}"
+                width="180"
+              >
+
+              <p>
+                Masa ${table.tableNumber}
+              </p>
+            </div>
+          `;
+        })
+        .join("");
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>
+            Masa QR Kodları
+          </title>
+        </head>
+
+        <body
+          style="
+            font-family:Arial;
+            text-align:center;
+          "
+        >
+          <h2>
+            Masa QR Kodları
+          </h2>
+
+          ${cards}
+        </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+
+    setTimeout(
+      () => {
+        printWindow.print();
+      },
+      1000
+    );
+  }
+
+  function exportCsv() {
+    if (
+      orders.length === 0
+    ) {
+      alert(
+        "Sipariş bulunmuyor."
+      );
+
+      return;
+    }
+
+    let csv =
+      "Masa,Tarih,Urun,Adet,Fiyat,Toplam,Durum\n";
+
+    orders.forEach(
+      (order) => {
+        Object.values(
+          order.items || {}
+        ).forEach(
+          (item) => {
+            csv +=
+              `${order.tableNumber},` +
+              `"${order.timestamp || ""}",` +
+              `"${item.name}",` +
+              `${item.quantity},` +
+              `${item.price},` +
+              `${
+                item.quantity *
+                item.price
+              },` +
+              `${order.status || "Bekliyor"}\n`;
+          }
+        );
+      }
+    );
+
+    const blob =
+      new Blob(
+        [
+          "\ufeff" +
+            csv,
+        ],
+        {
+          type: "text/csv;charset=utf-8",
+        }
+      );
+
+    const url =
+      URL.createObjectURL(
+        blob
+      );
+
+    const link =
+      document.createElement(
+        "a"
+      );
+
+    link.href = url;
+    link.download =
+      "siparisler.csv";
+
+    link.click();
+
+    URL.revokeObjectURL(
+      url
+    );
+  }
+
+  function logout() {
+    sessionStorage.clear();
+
+    navigate({
+      to: "/giris",
+    });
+  }
+
+  return (
+    <>
+      <SiteNav />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">
+              Kafe Yönetim Paneli
+            </h1>
+
+            <p className="mt-1 text-muted-foreground">
+              Canlı Firebase yönetimi
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={
+                exportCsv
+              }
+              className="rounded-xl border px-4 py-2 text-sm font-semibold"
+            >
+              CSV Rapor
+            </button>
+
+            <button
+              onClick={
+                logout
+              }
+              className="rounded-xl border px-4 py-2 text-sm"
+            >
+              Çıkış
+            </button>
+          </div>
+        </header>
+
+        {error && (
+          <p className="mb-4 rounded-xl bg-destructive/10 p-3 text-destructive">
+            {error}
+          </p>
+        )}
+
+        <section className="grid gap-4 sm:grid-cols-3">
+          <Stat
+            n={
+              orders.length
+            }
+            t="Toplam sipariş"
+          />
+
+          <Stat
+            n={
+              pending
+            }
+            t="Aktif sipariş"
+          />
+
+          <Stat
+            n={`₺${revenue.toFixed(
+              2
+            )}`}
+            t="Toplam gelir"
+          />
+        </section>
+
+        <nav className="my-6 flex flex-wrap gap-2">
+          {(
+            [
+              [
+                "active",
+                "Yeni Siparişler",
+              ],
+              [
+                "kasa",
+                "Kasa",
+              ],
+              [
+                "completed",
+                "Tamamlananlar",
+              ],
+              [
+                "products",
+                "Ürünler",
+              ],
+              [
+                "tables",
+                "Masalar & QR",
+              ],
+            ] as [
+              View,
+              string,
+            ][]
+          ).map(
+            ([value, label]) => (
+              <button
+                key={
+                  value
+                }
+                onClick={() =>
+                  setView(
+                    value
+                  )
+                }
+                className={
+                  `rounded-full px-4 py-2 text-sm font-semibold ${
+                    view === value
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted"
+                  }`
+                }
+              >
+                {label}
+              </button>
+            )
+          )}
+        </nav>
+
+        {view ===
+        "products" ? (
+          <ProductsSection
+            products={
+              products
+            }
+            editProduct={
+              editProduct
+            }
+            remove={
+              remove
+            }
+          />
+        ) : view ===
+          "tables" ? (
+          <TablesSection
+            tables={
+              tables
+            }
+            tableNo={
+              tableNo
+            }
+            setTableNo={
+              setTableNo
+            }
+            tableName={
+              tableName
+            }
+            setTableName={
+              setTableName
+            }
+            addTable={
+              addTable
+            }
+            printQR={
+              printQR
+            }
+            remove={
+              remove
+            }
+          />
+        ) : (
+          <OrdersSection
+            view={
+              view
+            }
+            shown={
+              shown
+            }
+            start={
+              start
+            }
+            setStart={
+              setStart
+            }
+            end={
+              end
+            }
+            setEnd={
+              setEnd
+            }
+            updateStatus={
+              updateStatus
+            }
+            remove={
+              remove
+            }
+          />
+        )}
+
+        {productOpen && (
+          <ProductModal
+            editId={
+              editId
+            }
+            form={
+              form
+            }
+            setForm={
+              setForm
+            }
+            setFile={
+              setFile
+            }
+            saveProduct={
+              saveProduct
+            }
+            close={() =>
+              setProductOpen(
+                false
+              )
+            }
+          />
+        )}
+      </main>
+    </>
+  );
+}
+
+function ProductsSection({
+  products,
+  editProduct,
+  remove,
+}: {
+  products: Product[];
+  editProduct: (
+    product?: Product
+  ) => void;
+  remove: (
+    collection: string,
+    id: string
+  ) => void;
+}) {
+  return (
+    <section>
+      <div className="mb-4 flex justify-between">
+        <h2 className="text-xl font-bold">
+          Ürünler (
+          {products.length})
+        </h2>
+
+        <button
+          onClick={() =>
+            editProduct()
+          }
+          className="rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
+        >
+          + Ürün Ekle
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {products.map(
+          (product) => (
+            <article
+              key={
+                product.id
+              }
+              className="card-soft p-4"
+            >
+              {product.imageUrl && (
+                <img
+                  src={
+                    product.imageUrl
+                  }
+                  alt={
+                    product.name
+                  }
+                  className="mb-3 h-36 w-full rounded-xl object-cover"
+                />
+              )}
+
+              <h3 className="font-bold">
+                {
+                  product.name
+                }
+              </h3>
+
+              <p className="text-sm text-muted-foreground">
+                {product.category ||
+                  "Genel"}{" "}
+                · ₺
+                {
+                  product.price
+                }
+              </p>
+
+              <div className="mt-4 flex gap-2">
+                <button
+                  onClick={() =>
+                    editProduct(
+                      product
+                    )
+                  }
+                  className="rounded-lg bg-muted px-3 py-2 text-sm"
+                >
+                  Düzenle
+                </button>
+
+                <button
+                  onClick={() =>
+                    remove(
+                      "products",
+                      product.id
+                    )
+                  }
+                  className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  Sil
+                </button>
+              </div>
+            </article>
+          )
+        )}
+      </div>
+    </section>
+  );
+}
+
+function TablesSection({
+  tables,
+  tableNo,
+  setTableNo,
+  tableName,
+  setTableName,
+  addTable,
+  printQR,
+  remove,
+}: {
+  tables: Table[];
+  tableNo: string;
+  setTableNo: (
+    value: string
+  ) => void;
+  tableName: string;
+  setTableName: (
+    value: string
+  ) => void;
+  addTable: () => void;
+  printQR: () => void;
+  remove: (
+    collection: string,
+    id: string
+  ) => void;
+}) {
+  return (
+    <section>
+      <div className="card-soft mb-5 grid gap-3 p-5 sm:grid-cols-[1fr_2fr_auto]">
+        <input
+          value={
+            tableNo
+          }
+          onChange={(e) =>
+            setTableNo(
+              e.target.value
+            )
+          }
+          type="number"
+          placeholder="Masa no"
+          className="rounded-xl border bg-background px-3 py-2"
+        />
+
+        <input
+          value={
+            tableName
+          }
+          onChange={(e) =>
+            setTableName(
+              e.target.value
+            )
+          }
+          placeholder="Masa adı / konumu"
+          className="rounded-xl border bg-background px-3 py-2"
+        />
+
+        <button
+          onClick={
+            addTable
+          }
+          className="rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"
+        >
+          Masa Ekle
+        </button>
+      </div>
+
+      <div className="mb-4 flex justify-between">
+        <h2 className="text-xl font-bold">
+          Masalar (
+          {tables.length})
+        </h2>
+
+        <button
+          onClick={
+            printQR
+          }
+          className="rounded-xl border px-4 py-2 font-semibold"
+        >
+          Tüm QR'ları Yazdır
+        </button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {tables.map(
+          (table) => {
+            const link =
+              `${location.origin}/masa?no=` +
+              `${table.tableNumber}&reset=1`;
+
+            const qrUrl =
+              "https://api.qrserver.com/v1/create-qr-code/" +
+              "?size=140x140&data=" +
+              encodeURIComponent(
+                link
+              );
+
+            return (
+              <article
+                key={
+                  table.id
+                }
+                className="card-soft p-4 text-center"
+              >
+                <img
+                  className="mx-auto mb-2 size-28"
+                  src={
+                    qrUrl
+                  }
+                  alt={`Masa ${table.tableNumber} QR`}
+                />
+
+                <b>
+                  {table.tableName ||
+                    `Masa ${table.tableNumber}`}
+                </b>
+
+                <p className="text-sm text-muted-foreground">
+                  Masa{" "}
+                  {
+                    table.tableNumber
+                  }
+                </p>
+
+                <button
+                  onClick={() =>
+                    remove(
+                      "tables",
+                      table.id
+                    )
+                  }
+                  className="mt-3 text-sm font-semibold text-destructive"
+                >
+                  Sil
+                </button>
+              </article>
+            );
+          }
+        )}
+      </div>
+    </section>
+  );
+}
+
+function OrdersSection({
+  view,
+  shown,
+  start,
+  setStart,
+  end,
+  setEnd,
+  updateStatus,
+  remove,
+}: {
+  view: View;
+  shown: Order[];
+  start: string;
+  setStart: (
+    value: string
+  ) => void;
+  end: string;
+  setEnd: (
+    value: string
+  ) => void;
+  updateStatus: (
+    id: string,
+    status: string
+  ) => void;
+  remove: (
+    collection: string,
+    id: string
+  ) => void;
+}) {
+  return (
+    <section>
+      {view ===
+        "completed" && (
+        <div className="card-soft mb-4 grid gap-3 p-4 sm:grid-cols-3">
+          <input
+            type="datetime-local"
+            value={
+              start
+            }
+            onChange={(e) =>
+              setStart(
+                e.target.value
+              )
+            }
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <input
+            type="datetime-local"
+            value={
+              end
+            }
+            onChange={(e) =>
+              setEnd(
+                e.target.value
+              )
+            }
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <button
+            onClick={() => {
+              setStart("");
+              setEnd("");
+            }}
+            className="rounded-xl bg-muted px-3 py-2"
+          >
+            Filtreyi Temizle
+          </button>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {shown.map(
+          (order) => (
+            <OrderCard
+              key={
+                order.id
+              }
+              order={
+                order
+              }
+              view={
+                view
+              }
+              updateStatus={
+                updateStatus
+              }
+              remove={() =>
+                remove(
+                  "orders",
+                  order.id
+                )
+              }
+            />
+          )
+        )}
+      </div>
+
+      {shown.length ===
+        0 && (
+        <p className="card-soft p-12 text-center text-muted-foreground">
+          Sipariş bulunmuyor.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ProductModal({
+  editId,
+  form,
+  setForm,
+  setFile,
+  saveProduct,
+  close,
+}: {
+  editId: string | null;
+  form: any;
+  setForm: (
+    value: any
+  ) => void;
+  setFile: (
+    value: File | null
+  ) => void;
+  saveProduct: () => void;
+  close: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-background p-6">
+        <h2 className="text-xl font-bold">
+          {editId
+            ? "Ürünü Düzenle"
+            : "Yeni Ürün"}
+        </h2>
+
+        <div className="mt-4 grid gap-3">
+          <input
+            value={
+              form.name
+            }
+            onChange={(e) =>
+              setForm({
+                ...form,
+                name:
+                  e.target
+                    .value,
+              })
+            }
+            placeholder="Ürün adı"
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <input
+            value={
+              form.category
+            }
+            onChange={(e) =>
+              setForm({
+                ...form,
+                category:
+                  e.target
+                    .value,
+              })
+            }
+            placeholder="Kategori"
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <input
+            value={
+              form.price
+            }
+            onChange={(e) =>
+              setForm({
+                ...form,
+                price:
+                  e.target
+                    .value,
+              })
+            }
+            type="number"
+            placeholder="Fiyat"
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <textarea
+            value={
+              form.description
+            }
+            onChange={(e) =>
+              setForm({
+                ...form,
+                description:
+                  e.target
+                    .value,
+              })
+            }
+            placeholder="Açıklama"
+            className="rounded-xl border bg-background px-3 py-2"
+          />
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) =>
+              setFile(
+                e.target
+                  .files?.[0] ||
+                  null
+              )
+            }
+          />
+
+          <Editor
+            title="Varyantlar"
+            rows={
+              form.variants
+            }
+            setRows={(rows) =>
+              setForm({
+                ...form,
+                variants:
+                  rows,
+              })
+            }
+            variant
+          />
+
+          <Editor
+            title="Ek tercih grupları"
+            rows={
+              form.optionGroups
+            }
+            setRows={(rows) =>
+              setForm({
+                ...form,
+                optionGroups:
+                  rows,
+              })
+            }
+          />
+
+          <div className="flex gap-2">
+            <button
+              onClick={
+                saveProduct
+              }
+              className="flex-1 rounded-xl bg-primary p-3 font-semibold text-primary-foreground"
+            >
+              Kaydet
+            </button>
+
+            <button
+              onClick={
+                close
+              }
+              className="rounded-xl bg-muted px-5"
+            >
+              İptal
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  n,
+  t,
+}: {
+  n: any;
+  t: string;
+}) {
+  return (
+    <div className="card-soft p-5">
+      <div className="text-2xl font-bold">
+        {n}
+      </div>
+
+      <div className="text-sm text-muted-foreground">
+        {t}
+      </div>
+    </div>
+  );
+}
+
+function OrderCard({
+  order,
+  view,
+  updateStatus,
+  remove,
+}: {
+  order: Order;
+  view: View;
+  updateStatus: (
+    id: string,
+    status: string
+  ) => void;
+  remove: () => void;
+}) {
+  const date =
+    dateOf(order);
+
+  return (
+    <article className="card-soft p-5">
+      <div className="flex justify-between gap-3">
+        <b className="rounded-full bg-primary px-3 py-1 text-primary-foreground">
+          Masa{" "}
+          {
+            order.tableNumber
+          }
+        </b>
+
+        <b className="text-sm">
+          {order.status ||
+            "Bekliyor"}
+        </b>
+      </div>
+
+      <p className="my-3 text-xs text-muted-foreground">
+        {date
+          ? date.toLocaleString(
+              "tr-TR"
+            )
+          : order.timestamp ||
+            "Tarih yok"}
+      </p>
+
+      {Object.values(
+        order.items || {}
+      ).map(
+        (item, index) => (
+          <div
+            key={
+              index
+            }
+            className="flex justify-between border-b border-dashed py-1 text-sm"
+          >
+            <span>
+              {
+                item.name
+              }{" "}
+              (
+              {
+                item.quantity
+              }
+              x)
+            </span>
+
+            <span>
+              ₺
+              {item.price *
+                item.quantity}
+            </span>
+          </div>
+        )
+      )}
+
+      <div className="mt-3 flex justify-between font-bold">
+        <span>
+          Toplam
+        </span>
+
+        <span>
+          ₺
+          {order.totalPrice ||
+            0}
+        </span>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {view ===
+          "active" && (
+          <>
+            <button
+              onClick={() =>
+                updateStatus(
+                  order.id,
+                  "Hazırlanıyor"
+                )
+              }
+              className="rounded-lg bg-info px-2 py-2 text-xs font-semibold text-info-foreground"
+            >
+              Hazırlanıyor
+            </button>
+
+            <button
+              onClick={() =>
+                updateStatus(
+                  order.id,
+                  "Hazır"
+                )
+              }
+              className="rounded-lg bg-warning px-2 py-2 text-xs font-semibold text-warning-foreground"
+            >
+              Hazır
+            </button>
+
+            <button
+              onClick={() =>
+                updateStatus(
+                  order.id,
+                  "Kasada"
+                )
+              }
+              className="rounded-lg bg-destructive px-2 py-2 text-xs font-semibold text-destructive-foreground"
+            >
+              Kasaya Gönder
+            </button>
+          </>
+        )}
+
+        {view ===
+          "kasa" && (
+          <button
+            onClick={() =>
+              updateStatus(
+                order.id,
+                "Ödendi"
+              )
+            }
+            className="rounded-lg bg-success px-3 py-2 text-xs font-semibold text-success-foreground"
+          >
+            Ödendi
+            (Kapat)
+          </button>
+        )}
+
+        <button
+          onClick={
+            remove
+          }
+          className="rounded-lg bg-muted px-3 py-2 text-xs text-destructive"
+        >
+          Sil
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function Editor({
+  title,
+  rows,
+  setRows,
+  variant = false,
+}: {
+  title: string;
+  rows: any[];
+  setRows: (
+    rows: any[]
+  ) => void;
+  variant?: boolean;
+}) {
+  return (
+    <div className="rounded-xl border p-3">
+      <div className="mb-2 flex justify-between">
+        <b>
+          {title}
+        </b>
+
+        <button
+          type="button"
+          onClick={() =>
+            setRows([
+              ...rows,
+              variant
+                ? {
+                    name: "",
+                    priceDiff: 0,
+                  }
+                : {
+                    title: "",
+                    options: [],
+                  },
+            ])
+          }
+          className="text-sm font-semibold text-primary"
+        >
+          + Ekle
+        </button>
+      </div>
+
+      {rows.map(
+        (row, index) => (
+          <div
+            key={
+              index
+            }
+            className="mb-2 flex gap-2"
+          >
+            {variant ? (
+              <>
+                <input
+                  value={
+                    row.name
+                  }
+                  onChange={(e) => {
+                    const next =
+                      [
+                        ...rows,
+                      ];
+
+                    next[index] =
+                      {
+                        ...row,
+                        name:
+                          e
+                            .target
+                            .value,
+                      };
+
+                    setRows(
+                      next
+                    );
+                  }}
+                  placeholder="Ad"
+                  className="min-w-0 flex-1 rounded-lg border px-2 py-1"
+                />
+
+                <input
+                  value={
+                    row.priceDiff
+                  }
+                  onChange={(e) => {
+                    const next =
+                      [
+                        ...rows,
+                      ];
+
+                    next[index] =
+                      {
+                        ...row,
+                        priceDiff:
+                          Number(
+                            e
+                              .target
+                              .value
+                          ),
+                      };
+
+                    setRows(
+                      next
+                    );
+                  }}
+                  type="number"
+                  placeholder="Fark"
+                  className="w-24 rounded-lg border px-2 py-1"
+                />
+              </>
+            ) : (
+              <>
+                <input
+                  value={
+                    row.title
+                  }
+                  onChange={(e) => {
+                    const next =
+                      [
+                        ...rows,
+                      ];
+
+                    next[index] =
+                      {
+                        ...row,
+                        title:
+                          e
+                            .target
+                            .value,
+                      };
+
+                    setRows(
+                      next
+                    );
+                  }}
+                  placeholder="Grup"
+                  className="w-1/3 rounded-lg border px-2 py-1"
+                />
+
+                <input
+                  value={(
+                    row.options ||
+                    []
+                  ).join(
+                    ", "
+                  )}
+                  onChange={(e) => {
+                    const next =
+                      [
+                        ...rows,
+                      ];
+
+                    next[index] =
+                      {
+                        ...row,
+                        options:
+                          e.target.value
+                            .split(
+                              ","
+                            )
+                            .map(
+                              (
+                                value
+                              ) =>
+                                value.trim()
+                            )
+                            .filter(
+                              Boolean
+                            ),
+                      };
+
+                    setRows(
+                      next
+                    );
+                  }}
+                  placeholder="Az, Orta, Çok"
+                  className="min-w-0 flex-1 rounded-lg border px-2 py-1"
+                />
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                setRows(
+                  rows.filter(
+                    (
+                      _,
+                      i
+                    ) =>
+                      i !==
+                      index
+                  )
+                )
+              }
+              className="text-destructive"
+            >
+              ×
+            </button>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
