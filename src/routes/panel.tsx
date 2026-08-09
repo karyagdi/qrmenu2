@@ -9,7 +9,18 @@ type Variant={name:string;priceDiff:number}; type Opt={title:string;options:stri
 type Product={id:string;name:string;category?:string;price:number;description?:string;imageUrl?:string;variants?:Variant[];optionGroups?:Opt[]};
 type Table={id:string;tableNumber:number|string;tableName?:string}; type View="active"|"kasa"|"completed"|"products"|"tables";
 const empty={name:"",category:"",price:"",description:"",imageUrl:"",variants:[] as Variant[],optionGroups:[] as Opt[]};
-export const Route=createFileRoute("/panel")({component:Panel});
+export const Route = createFileRoute("/panel")({
+  head: () => ({
+    meta: [
+      { title: "Kafe Yönetim Paneli" },
+      {
+        name: "description",
+        content: "Kafe yönetim paneli",
+      },
+    ],
+  }),
+  component: Panel,
+});
 function dateOf(o:Order){for(const v of [o.completedAt,o.createdAt]){if(v?.toDate)return v.toDate();if(v?.toMillis)return new Date(v.toMillis());if(v){const d=new Date(v);if(!isNaN(+d))return d}}if(o.timestamp){const m=o.timestamp.match(/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));const d=new Date(o.timestamp);if(!isNaN(+d))return d}return null}
 function isCompleted(o:Order){
  const c:any=o.completed;
