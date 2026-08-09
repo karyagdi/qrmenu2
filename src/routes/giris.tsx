@@ -2,7 +2,21 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { SiteNav } from "@/components/cafe/site-nav";
 
-export const Route = createFileRoute("/giris")({ component: LoginPage });
+export const Route = createFileRoute("/giris")({
+  head: () => ({
+    meta: [
+      {
+        title: "Personel Girişi",
+      },
+      {
+        name: "description",
+        content:
+          "Kafe yönetim paneli ve mutfak ekranı için personel giriş sayfası.",
+      },
+    ],
+  }),
+  component: LoginPage,
+});
 
 function LoginPage() {
   const navigate = useNavigate();
