@@ -409,10 +409,10 @@ function Landing() {
 
                 <CardContent>
                   <a
-                    href="tel:+902121234567"
+                    href="tel:+905459335890"
                     className="text-lg font-medium text-foreground transition-colors hover:text-primary"
                   >
-                    +90 212 123 45 67
+                    +90 595 933 5890
                   </a>
 
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -431,10 +431,10 @@ function Landing() {
 
                 <CardContent>
                   <a
-                    href="mailto:merhaba@kafeqr.com"
+                    href="mailto:desteksunum@hotmail.com"
                     className="text-lg font-medium text-foreground transition-colors hover:text-primary"
                   >
-                    merhaba@kafeqr.com
+                    desteksunum@hotmail.com
                   </a>
 
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -443,30 +443,7 @@ function Landing() {
                 </CardContent>
               </Card>
 
-              <Card className="border-border/60 bg-card/70 transition-all hover:-translate-y-1 hover:shadow-md">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base text-foreground">
-                    <Clock className="h-5 w-5 text-primary" />
-                    Çalışma Saatleri
-                  </CardTitle>
-                </CardHeader>
-
-                <CardContent>
-                  <p className="text-foreground">
-                    <span className="font-medium">
-                      Pazartesi - Cuma:
-                    </span>{" "}
-                    09:00 - 22:00
-                  </p>
-
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Cumartesi - Pazar:
-                    </span>{" "}
-                    10:00 - 23:00
-                  </p>
-                </CardContent>
-              </Card>
+            
             </div>
           </div>
         </div>
