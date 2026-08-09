@@ -6,7 +6,18 @@ import { getFirebaseClient } from "@/lib/firebase-client";
 type KdsStatus = "Bekliyor" | "Hazırlanıyor" | "Hazır" | "Teslim Edildi";
 type Order = { id:string; tableNumber?:string|number; timestamp?:string; createdAt?:any; status?:KdsStatus|string; completed?:boolean; items?:Record<string,{name:string;quantity:number;price?:number}> };
 
-export const Route = createFileRoute("/mutfak")({ component: KitchenPage });
+export const Route = createFileRoute("/panel")({
+  head: () => ({
+    meta: [
+      { title: "Kafe Yönetim Paneli" },
+      {
+        name: "description",
+        content: "Kafe yönetim paneli",
+      },
+    ],
+  }),
+  component: Panel,
+});
 const tone:Record<string,string>={Bekliyor:"border-l-destructive",Hazırlanıyor:"border-l-info",Hazır:"border-l-warning","Teslim Edildi":"border-l-success"};
 
 function KitchenPage(){
