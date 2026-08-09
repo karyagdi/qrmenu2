@@ -412,7 +412,7 @@ function Landing() {
                     href="tel:+905459335890"
                     className="text-lg font-medium text-foreground transition-colors hover:text-primary"
                   >
-                    +90 595 933 5890
+                    +90 545 933 5890
                   </a>
 
                   <p className="mt-1 text-sm text-muted-foreground">
