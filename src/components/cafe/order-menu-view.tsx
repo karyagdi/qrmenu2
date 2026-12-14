@@ -6,6 +6,7 @@ import {
   type FirestoreProduct,
 } from "@/lib/firestore-menu";
 
+
 const TELEGRAM_BOT_TOKEN = "9162654646:AAE80Bm0rJksUuQ5yUm3Qy_VEhVaz93fPYk";
 const TELEGRAM_CHAT_IDS: string[] = [
   "7997253895",
