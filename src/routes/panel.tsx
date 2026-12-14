@@ -19,6 +19,9 @@ type Order = {
   totalPrice?: number;
   status?: string;
   completed?: boolean;
+  customerName?: string;
+  customerPhone?: string;
+  customerNote?: string;
 };
 
 type Variant = {
@@ -35,7 +38,7 @@ type Product = {
   id: string;
   name: string;
   category?: string;
-  price: number;
+  price?: number | null;
   description?: string;
   imageUrl?: string;
   variants?: Variant[];
@@ -446,9 +449,11 @@ function Panel() {
         name: product.name,
         category:
           product.category || "",
-        price: String(
-          product.price
-        ),
+        price:
+          product.price !== undefined &&
+          product.price !== null
+            ? String(product.price)
+            : "",
         description:
           product.description || "",
         imageUrl:
@@ -473,68 +478,52 @@ function Panel() {
   }
 
   async function saveProduct() {
-    if (
-      !form.name ||
-      !form.price
-    ) {
-      alert(
-        "Ürün adı ve fiyat zorunludur."
-      );
-
+    if (!String(form.name || "").trim()) {
+      alert("Ürün adı zorunludur.");
       return;
     }
 
     try {
-      let imageUrl =
-        form.imageUrl;
+      let imageUrl = form.imageUrl;
 
       if (file) {
-        const formData =
-          new FormData();
+        const formData = new FormData();
 
-        formData.append(
-          "file",
-          file
-        );
+        formData.append("file", file);
 
         formData.append(
           "upload_preset",
           "kafe_preset"
         );
 
-        const response =
-          await fetch(
-            "https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",
-            {
-              method: "POST",
-              body: formData,
-            }
-          );
+        const response = await fetch(
+          "https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",
+          {
+            method: "POST",
+            body: formData,
+          }
+        );
 
-        const data =
-          await response.json();
+        const data = await response.json();
 
         if (data.secure_url) {
-          imageUrl =
-            data.secure_url;
+          imageUrl = data.secure_url;
         }
       }
 
+      const rawPrice = String(form.price ?? "").trim();
+      const parsedPrice =
+        rawPrice === "" ? 0 : Number(rawPrice);
+
       const productData = {
-        name: form.name,
+        name: String(form.name).trim(),
         category:
-          form.category ||
-          "Genel",
-        price: Number(
-          form.price
-        ),
-        description:
-          form.description,
+          String(form.category || "").trim() || "Genel",
+        price: Number.isNaN(parsedPrice) ? 0 : parsedPrice,
+        description: form.description || "",
         imageUrl,
-        variants:
-          form.variants,
-        optionGroups:
-          form.optionGroups,
+        variants: form.variants || [],
+        optionGroups: form.optionGroups || [],
       };
 
       const { db, firestore } =
@@ -1051,11 +1040,10 @@ function ProductsSection({
 
               <p className="text-sm text-muted-foreground">
                 {product.category ||
-                  "Genel"}{" "}
-                · ₺
-                {
-                  product.price
-                }
+                  "Genel"}
+                {Number(product.price) > 0
+                  ? ` · ₺${product.price}`
+                  : " · Fiyat opsiyonel"}
               </p>
 
               <div className="mt-4 flex gap-2">
@@ -1383,7 +1371,7 @@ function ProductModal({
                     .value,
               })
             }
-            placeholder="Ürün adı"
+            placeholder="Ürün adı (zorunlu)"
             className="rounded-xl border bg-background px-3 py-2"
           />
 
@@ -1416,7 +1404,7 @@ function ProductModal({
               })
             }
             type="number"
-            placeholder="Fiyat"
+            placeholder="Fiyat (isteğe bağlı)"
             className="rounded-xl border bg-background px-3 py-2"
           />
 
@@ -1543,10 +1531,7 @@ function OrderCard({
     <article className="card-soft p-5">
       <div className="flex justify-between gap-3">
         <b className="rounded-full bg-primary px-3 py-1 text-primary-foreground">
-          Masa{" "}
-          {
-            order.tableNumber
-          }
+          {order.tableNumber || "Online Sipariş"}
         </b>
 
         <b className="text-sm">
@@ -1554,6 +1539,26 @@ function OrderCard({
             "Bekliyor"}
         </b>
       </div>
+
+      {(order.customerName || order.customerPhone || order.customerNote) && (
+        <div className="mt-3 space-y-1 rounded-xl bg-muted/60 p-3 text-xs">
+          {order.customerName && (
+            <p>
+              <b>Alıcı:</b> {order.customerName}
+            </p>
+          )}
+          {order.customerPhone && (
+            <p>
+              <b>Telefon:</b> {order.customerPhone}
+            </p>
+          )}
+          {order.customerNote && (
+            <p>
+              <b>Not:</b> {order.customerNote}
+            </p>
+          )}
+        </div>
+      )}
 
       <p className="my-3 text-xs text-muted-foreground">
         {date
