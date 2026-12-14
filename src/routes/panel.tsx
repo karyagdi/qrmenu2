@@ -9,6 +9,7 @@ type Item = {
   price: number;
 };
 
+
 type Order = {
   id: string;
   tableNumber?: number | string;
