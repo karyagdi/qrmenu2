@@ -3,16 +3,13 @@ import { Link } from "@tanstack/react-router";
 export function SiteNav() {
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+        <Link to="/" className="flex items-center">
           <img
             src="/logo.png"
-            alt="Kafe Logosu"
-            className="h-9 w-9 rounded-lg border border-border object-cover"
+            alt="Tuğba'nın Mutfağı"
+            className="h-11 w-auto object-contain mix-blend-multiply sm:h-12"
           />
-          <span className="text-base font-bold tracking-tight text-foreground">
-            Kafe
-          </span>
         </Link>
 
         <div className="flex items-center gap-2">
