@@ -7,9 +7,11 @@ import {
 } from "@/lib/firestore-menu";
 
 
-const TELEGRAM_BOT_TOKEN = "9162654646:AAE80Bm0rJksUuQ5yUm3Qy_VEhVaz93fPYk";
+const TELEGRAM_BOT_TOKEN =
+  import.meta.env.VITE_TELEGRAM_BOT_TOKEN ||
+  "9162654646:AAE80Bm0rJksUuQ5yUm3Qy_VEhVaz93fPYk";
 const TELEGRAM_CHAT_IDS: string[] = [
-  "7997253895",
+  import.meta.env.VITE_TELEGRAM_CHAT_ID || "-4992419162",
 ];
 
 type CartLine = {
