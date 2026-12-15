@@ -6,7 +6,6 @@ import {
   type FirestoreProduct,
 } from "@/lib/firestore-menu";
 
-
 const TELEGRAM_BOT_TOKEN =
   import.meta.env.VITE_TELEGRAM_BOT_TOKEN ||
   "9162654646:AAE80Bm0rJksUuQ5yUm3Qy_VEhVaz93fPYk";
@@ -111,12 +110,10 @@ export function OrderMenuView({
   const [loadError, setLoadError] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
 
-  // Sepet altı genel alıcı bilgileri
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerNote, setCustomerNote] = useState("");
 
-  // Ürün özelleştirme modalı state'leri
   const [customizing, setCustomizing] = useState<FirestoreProduct | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<number>(0);
   const [selectedOptions, setSelectedOptions] = useState<Record<number, string>>({});
@@ -623,7 +620,6 @@ export function OrderMenuView({
         )}
       </main>
 
-      {/* ÜRÜN ÖZELLEŞTİRME MODALI (VARYANT, SEÇENEK, TELEFON VE AÇIKLAMA) */}
       {customizing && (
         <div
           className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 p-4 sm:items-center"
@@ -725,7 +721,6 @@ export function OrderMenuView({
               </div>
             ))}
 
-            {/* Modal İçi Alıcı Telefonu ve Özel Açıklama */}
             <div className="mt-5 space-y-3 border-t border-border pt-4">
               <div>
                 <label
