@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 export function SiteNav() {
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur">
+    <nav className="sticky top-0 z-50 border-b border-border bg-[#f9f8f3]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
         <Link to="/" className="flex items-center">
           <img
