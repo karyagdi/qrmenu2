@@ -9,7 +9,6 @@ type Item = {
   price: number;
 };
 
-
 type Order = {
   id: string;
   tableNumber?: number | string;
@@ -42,6 +41,7 @@ type Product = {
   price?: number | null;
   description?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   variants?: Variant[];
   optionGroups?: Opt[];
 };
@@ -65,9 +65,21 @@ const emptyProduct = {
   price: "",
   description: "",
   imageUrl: "",
+  imageUrls: [] as string[],
   variants: [] as Variant[],
   optionGroups: [] as Opt[],
 };
+
+function getProductImages(product: Product): string[] {
+  const extra = Array.isArray(product.imageUrls) ? product.imageUrls : [];
+  return Array.from(
+    new Set(
+      [product.imageUrl, ...extra]
+        .map((url) => (url ? String(url).trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+}
 
 export const Route = createFileRoute("/panel")({
   head: () => ({
@@ -181,8 +193,11 @@ function Panel() {
   const [form, setForm] =
     useState<any>(emptyProduct);
 
-  const [file, setFile] =
-    useState<File | null>(null);
+  const [files, setFiles] =
+    useState<File[]>([]);
+
+  const [savingProduct, setSavingProduct] =
+    useState(false);
 
   const [tableNo, setTableNo] =
     useState("");
@@ -444,6 +459,7 @@ function Panel() {
     product?: Product
   ) {
     if (product) {
+      const existingImages = getProductImages(product);
       setEditId(product.id);
 
       setForm({
@@ -458,7 +474,8 @@ function Panel() {
         description:
           product.description || "",
         imageUrl:
-          product.imageUrl || "",
+          existingImages[0] || "",
+        imageUrls: existingImages,
         variants:
           product.variants || [],
         optionGroups:
@@ -469,13 +486,34 @@ function Panel() {
 
       setForm({
         ...emptyProduct,
+        imageUrls: [],
         variants: [],
         optionGroups: [],
       });
     }
 
-    setFile(null);
+    setFiles([]);
     setProductOpen(true);
+  }
+
+  async function uploadImageToCloudinary(targetFile: File): Promise<string> {
+    const formData = new FormData();
+    formData.append("file", targetFile);
+    formData.append("upload_preset", "kafe_preset");
+
+    const response = await fetch(
+      "https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    const data = await response.json();
+    if (!data.secure_url) {
+      throw new Error(data.error?.message || "Görsel yüklenemedi.");
+    }
+    return data.secure_url as string;
   }
 
   async function saveProduct() {
@@ -484,33 +522,24 @@ function Panel() {
       return;
     }
 
+    if (savingProduct) return;
+
+    setSavingProduct(true);
     try {
-      let imageUrl = form.imageUrl;
+      const existingImages: string[] = Array.isArray(form.imageUrls)
+        ? form.imageUrls.filter(Boolean)
+        : form.imageUrl
+          ? [form.imageUrl]
+          : [];
 
-      if (file) {
-        const formData = new FormData();
+      const uploadedUrls =
+        files.length > 0
+          ? await Promise.all(files.map((f) => uploadImageToCloudinary(f)))
+          : [];
 
-        formData.append("file", file);
-
-        formData.append(
-          "upload_preset",
-          "kafe_preset"
-        );
-
-        const response = await fetch(
-          "https://api.cloudinary.com/v1_1/dqlojvwme/image/upload",
-          {
-            method: "POST",
-            body: formData,
-          }
-        );
-
-        const data = await response.json();
-
-        if (data.secure_url) {
-          imageUrl = data.secure_url;
-        }
-      }
+      const mergedImages = Array.from(
+        new Set([...existingImages, ...uploadedUrls].filter(Boolean))
+      );
 
       const rawPrice = String(form.price ?? "").trim();
       const parsedPrice =
@@ -522,7 +551,8 @@ function Panel() {
           String(form.category || "").trim() || "Genel",
         price: Number.isNaN(parsedPrice) ? 0 : parsedPrice,
         description: form.description || "",
-        imageUrl,
+        imageUrl: mergedImages[0] || "",
+        imageUrls: mergedImages,
         variants: form.variants || [],
         optionGroups: form.optionGroups || [],
       };
@@ -549,12 +579,15 @@ function Panel() {
         );
       }
 
+      setFiles([]);
       setProductOpen(false);
     } catch (err: any) {
       alert(
         "Ürün kaydedilemedi: " +
           err.message
       );
+    } finally {
+      setSavingProduct(false);
     }
   }
 
@@ -962,17 +995,24 @@ function Panel() {
             setForm={
               setForm
             }
-            setFile={
-              setFile
+            files={
+              files
+            }
+            setFiles={
+              setFiles
+            }
+            saving={
+              savingProduct
             }
             saveProduct={
               saveProduct
             }
-            close={() =>
-              setProductOpen(
-                false
-              )
-            }
+            close={() => {
+              if (!savingProduct) {
+                setFiles([]);
+                setProductOpen(false);
+              }
+            }}
           />
         )}
       </main>
@@ -1013,24 +1053,30 @@ function ProductsSection({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map(
-          (product) => (
+        {products.map((product) => {
+          const imgs = getProductImages(product);
+          const cover = imgs[0];
+
+          return (
             <article
               key={
                 product.id
               }
               className="card-soft p-4"
             >
-              {product.imageUrl && (
-                <img
-                  src={
-                    product.imageUrl
-                  }
-                  alt={
-                    product.name
-                  }
-                  className="mb-3 h-36 w-full rounded-xl object-cover"
-                />
+              {cover && (
+                <div className="relative mb-3">
+                  <img
+                    src={cover}
+                    alt={product.name}
+                    className="h-36 w-full rounded-xl object-cover"
+                  />
+                  {imgs.length > 1 && (
+                    <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white">
+                      {imgs.length} fotoğraf
+                    </span>
+                  )}
+                </div>
               )}
 
               <h3 className="font-bold">
@@ -1072,8 +1118,8 @@ function ProductsSection({
                 </button>
               </div>
             </article>
-          )
-        )}
+          );
+        })}
       </div>
     </section>
   );
@@ -1335,7 +1381,9 @@ function ProductModal({
   editId,
   form,
   setForm,
-  setFile,
+  files,
+  setFiles,
+  saving,
   saveProduct,
   close,
 }: {
@@ -1344,12 +1392,33 @@ function ProductModal({
   setForm: (
     value: any
   ) => void;
-  setFile: (
-    value: File | null
+  files: File[];
+  setFiles: (
+    value: File[]
   ) => void;
+  saving: boolean;
   saveProduct: () => void;
   close: () => void;
 }) {
+  const existingImages: string[] = Array.isArray(form.imageUrls)
+    ? form.imageUrls
+    : form.imageUrl
+      ? [form.imageUrl]
+      : [];
+
+  const removeExistingImage = (index: number) => {
+    const next = existingImages.filter((_, i) => i !== index);
+    setForm({
+      ...form,
+      imageUrls: next,
+      imageUrl: next[0] || "",
+    });
+  };
+
+  const removeSelectedFile = (index: number) => {
+    setFiles(files.filter((_, i) => i !== index));
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-2xl bg-background p-6">
@@ -1425,17 +1494,85 @@ function ProductModal({
             className="rounded-xl border bg-background px-3 py-2"
           />
 
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) =>
-              setFile(
-                e.target
-                  .files?.[0] ||
-                  null
-              )
-            }
-          />
+          <div className="rounded-xl border p-3">
+            <label className="mb-2 block text-sm font-semibold">
+              Ürün Fotoğrafları (birden fazla seçebilirsiniz)
+            </label>
+
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => {
+                const picked = Array.from(e.target.files || []);
+                if (picked.length > 0) {
+                  setFiles([...files, ...picked]);
+                }
+                e.target.value = "";
+              }}
+              className="w-full text-sm"
+            />
+
+            {existingImages.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs text-muted-foreground">
+                  Kayıtlı fotoğraflar ({existingImages.length})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {existingImages.map((url, idx) => (
+                    <div
+                      key={`${url}-${idx}`}
+                      className="relative size-20 overflow-hidden rounded-lg border"
+                    >
+                      <img
+                        src={url}
+                        alt={`Fotoğraf ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      {idx === 0 && (
+                        <span className="absolute bottom-0 left-0 right-0 bg-black/65 text-center text-[10px] font-semibold text-white">
+                          Kapak
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(idx)}
+                        aria-label="Fotoğrafı kaldır"
+                        className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-black/75 text-xs font-bold text-white"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {files.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs text-muted-foreground">
+                  Yüklenecek yeni dosyalar ({files.length})
+                </p>
+                <ul className="space-y-1 text-xs">
+                  {files.map((f, idx) => (
+                    <li
+                      key={`${f.name}-${idx}`}
+                      className="flex items-center justify-between rounded-lg bg-muted px-2.5 py-1.5"
+                    >
+                      <span className="truncate">{f.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeSelectedFile(idx)}
+                        className="ml-2 font-bold text-destructive"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
 
           <Editor
             title="Varyantlar"
@@ -1471,16 +1608,18 @@ function ProductModal({
               onClick={
                 saveProduct
               }
-              className="flex-1 rounded-xl bg-primary p-3 font-semibold text-primary-foreground"
+              disabled={saving}
+              className="flex-1 rounded-xl bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-60"
             >
-              Kaydet
+              {saving ? "Kaydediliyor..." : "Kaydet"}
             </button>
 
             <button
               onClick={
                 close
               }
-              className="rounded-xl bg-muted px-5"
+              disabled={saving}
+              className="rounded-xl bg-muted px-5 disabled:opacity-60"
             >
               İptal
             </button>
