@@ -455,13 +455,13 @@ export function OrderMenuView({
                           type="button"
                           onClick={() => openOptionModal(p)}
                           aria-label={`${p.name} özelliklerini seç`}
-                          className="group relative block h-56 w-full overflow-hidden bg-secondary text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-64"
+                          className="group relative flex h-64 w-full items-center justify-center overflow-hidden bg-secondary text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-72"
                         >
                           {coverImage ? (
                             <img
                               src={coverImage}
                               alt={p.name}
-                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
                               loading="lazy"
                             />
                           ) : (
@@ -482,7 +482,6 @@ export function OrderMenuView({
                               : "İncele / Seç"}
                           </span>
                         </button>
-
                         <div className="flex flex-1 flex-col justify-between p-5">
                           <div>
                             <div className="flex items-start justify-between gap-3">
