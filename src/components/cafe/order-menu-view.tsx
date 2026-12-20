@@ -36,6 +36,18 @@ function formatPriceLabel(price?: number | null) {
   return `${num} ₺`;
 }
 
+function getProductImages(product?: FirestoreProduct | null): string[] {
+  if (!product) return [];
+  const extra = Array.isArray(product.imageUrls) ? product.imageUrls : [];
+  return Array.from(
+    new Set(
+      [product.imageUrl, ...extra]
+        .map((url) => (url ? String(url).trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+}
+
 async function sendTelegramOrderNotification(params: {
   channel: string;
   lines: CartLine[];
@@ -115,6 +127,7 @@ export function OrderMenuView({
   const [customerNote, setCustomerNote] = useState("");
 
   const [customizing, setCustomizing] = useState<FirestoreProduct | null>(null);
+  const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [selectedVariant, setSelectedVariant] = useState<number>(0);
   const [selectedOptions, setSelectedOptions] = useState<Record<number, string>>({});
   const [modalPhone, setModalPhone] = useState("");
@@ -159,6 +172,13 @@ export function OrderMenuView({
     return categories.filter((c) => c === selectedCategory);
   }, [categories, selectedCategory]);
 
+  const modalImages = useMemo(
+    () => getProductImages(customizing),
+    [customizing],
+  );
+  const currentModalImage =
+    modalImages[activeImageIndex] ?? modalImages[0] ?? undefined;
+
   const totalQty = cart.reduce((sum, line) => sum + line.qty, 0);
   const totalPrice = cart.reduce((sum, line) => sum + line.qty * line.price, 0);
 
@@ -200,6 +220,7 @@ export function OrderMenuView({
 
   const openOptionModal = (product: FirestoreProduct) => {
     setCustomizing(product);
+    setActiveImageIndex(0);
     setSelectedVariant(0);
     setModalPhone(customerPhone);
     setModalNote("");
@@ -211,6 +232,16 @@ export function OrderMenuView({
       }
     });
     setSelectedOptions(defaults);
+  };
+
+  const showPrevImage = () => {
+    if (modalImages.length <= 1) return;
+    setActiveImageIndex((idx) => (idx - 1 + modalImages.length) % modalImages.length);
+  };
+
+  const showNextImage = () => {
+    if (modalImages.length <= 1) return;
+    setActiveImageIndex((idx) => (idx + 1) % modalImages.length);
   };
 
   const activeVariantPriceDiff = useMemo(() => {
@@ -412,6 +443,8 @@ export function OrderMenuView({
                       p.optionGroups && p.optionGroups.length > 0,
                     );
                     const hasCustomizableFeatures = hasVariants || hasOptionGroups;
+                    const cardImages = getProductImages(p);
+                    const coverImage = cardImages[0];
 
                     return (
                       <article
@@ -424,9 +457,9 @@ export function OrderMenuView({
                           aria-label={`${p.name} özelliklerini seç`}
                           className="group relative block h-56 w-full overflow-hidden bg-secondary text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-64"
                         >
-                          {p.imageUrl ? (
+                          {coverImage ? (
                             <img
-                              src={p.imageUrl}
+                              src={coverImage}
                               alt={p.name}
                               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               loading="lazy"
@@ -435,6 +468,12 @@ export function OrderMenuView({
                             <div className="flex h-full w-full items-center justify-center text-5xl">
                               🎁
                             </div>
+                          )}
+
+                          {cardImages.length > 1 && (
+                            <span className="absolute bottom-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+                              {cardImages.length} fotoğraf
+                            </span>
                           )}
 
                           <span className="absolute bottom-3 right-3 rounded-full bg-background/95 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur-sm">
@@ -620,142 +659,196 @@ export function OrderMenuView({
 
       {customizing && (
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 p-4 sm:items-center"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="optionModalTitle"
         >
-          <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl">
-            {customizing.imageUrl && (
-              <img
-                src={customizing.imageUrl}
-                alt={customizing.name}
-                className="mb-4 h-48 w-full rounded-xl object-cover"
-              />
-            )}
+          <div className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+              {currentModalImage && (
+                <div className="mb-4">
+                  <div className="relative overflow-hidden rounded-xl bg-secondary">
+                    <img
+                      src={currentModalImage}
+                      alt={`${customizing.name} - görsel ${activeImageIndex + 1}`}
+                      className="max-h-60 w-full object-contain sm:max-h-64"
+                    />
 
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3
-                  id="optionModalTitle"
-                  className="text-xl font-bold text-foreground"
-                >
-                  {customizing.name}
-                </h3>
-                {customizing.description && (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {customizing.description}
-                  </p>
-                )}
-              </div>
-              <span className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
-                {formatPriceLabel(customizedUnitPrice)}
-              </span>
-            </div>
-
-            {customizing.variants && customizing.variants.length > 0 && (
-              <div className="mt-5">
-                <p className="mb-2 text-sm font-semibold text-foreground">
-                  Varyantlar
-                </p>
-                <div className="space-y-2">
-                  {customizing.variants.map((variant, index) => {
-                    const diff = Number(variant.priceDiff ?? 0);
-                    const totalForVariant = Math.max(
-                      0,
-                      Number(customizing.price || 0) + diff,
-                    );
-                    return (
-                      <button
-                        key={`${variant.name}-${index}`}
-                        type="button"
-                        onClick={() => setSelectedVariant(index)}
-                        className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
-                          selectedVariant === index
-                            ? "border-primary bg-primary/10 text-foreground"
-                            : "border-border text-foreground hover:bg-secondary"
-                        }`}
-                      >
-                        <span>{variant.name}</span>
-                        <span className="font-bold text-primary">
-                          {formatPriceLabel(totalForVariant)}
+                    {modalImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={showPrevImage}
+                          aria-label="Önceki fotoğraf"
+                          className="absolute left-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-lg font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          onClick={showNextImage}
+                          aria-label="Sonraki fotoğraf"
+                          className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-lg font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+                        >
+                          ›
+                        </button>
+                        <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white">
+                          {activeImageIndex + 1} / {modalImages.length}
                         </span>
-                      </button>
-                    );
-                  })}
+                      </>
+                    )}
+                  </div>
+
+                  {modalImages.length > 1 && (
+                    <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+                      {modalImages.map((imgUrl, idx) => (
+                        <button
+                          key={`${imgUrl}-${idx}`}
+                          type="button"
+                          onClick={() => setActiveImageIndex(idx)}
+                          aria-label={`Fotoğraf ${idx + 1}`}
+                          className={`size-14 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                            idx === activeImageIndex
+                              ? "border-primary ring-2 ring-primary/30"
+                              : "border-transparent opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={`${customizing.name} küçük önizleme ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
 
-            {customizing.optionGroups?.map((group, groupIndex) => (
-              <div key={`${group.title}-${groupIndex}`} className="mt-5">
-                <p className="mb-2 text-sm font-semibold text-foreground">
-                  {group.title || "Ek tercih grubu"}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {group.options.map((option) => {
-                    const isSelected = selectedOptions[groupIndex] === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() =>
-                          setSelectedOptions((current) => ({
-                            ...current,
-                            [groupIndex]: option,
-                          }))
-                        }
-                        className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
-                          isSelected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-foreground hover:bg-secondary"
-                        }`}
-                      >
-                        {option}
-                      </button>
-                    );
-                  })}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3
+                    id="optionModalTitle"
+                    className="text-xl font-bold text-foreground"
+                  >
+                    {customizing.name}
+                  </h3>
+                  {customizing.description && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {customizing.description}
+                    </p>
+                  )}
                 </div>
-              </div>
-            ))}
-
-            <div className="mt-5 space-y-3 border-t border-border pt-4">
-              <div>
-                <label
-                  htmlFor="modal-customer-phone"
-                  className="mb-1 block text-xs font-semibold text-foreground"
-                >
-                  Telefon Numaranız
-                </label>
-                <input
-                  id="modal-customer-phone"
-                  type="tel"
-                  value={modalPhone}
-                  onChange={(e) => setModalPhone(e.target.value)}
-                  placeholder="05xx xxx xx xx"
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
-                />
+                <span className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
+                  {formatPriceLabel(customizedUnitPrice)}
+                </span>
               </div>
 
-              <div>
-                <label
-                  htmlFor="modal-item-note"
-                  className="mb-1 block text-xs font-semibold text-foreground"
-                >
-                  Açıklama / Özel İstek
-                </label>
-                <textarea
-                  id="modal-item-note"
-                  rows={2}
-                  value={modalNote}
-                  onChange={(e) => setModalNote(e.target.value)}
-                  placeholder="Ürünle ilgili özel notunuzu veya teslimat detayını yazabilirsiniz..."
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
-                />
+              {customizing.variants && customizing.variants.length > 0 && (
+                <div className="mt-5">
+                  <p className="mb-2 text-sm font-semibold text-foreground">
+                    Varyantlar
+                  </p>
+                  <div className="space-y-2">
+                    {customizing.variants.map((variant, index) => {
+                      const diff = Number(variant.priceDiff ?? 0);
+                      const totalForVariant = Math.max(
+                        0,
+                        Number(customizing.price || 0) + diff,
+                      );
+                      return (
+                        <button
+                          key={`${variant.name}-${index}`}
+                          type="button"
+                          onClick={() => setSelectedVariant(index)}
+                          className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                            selectedVariant === index
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border text-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          <span>{variant.name}</span>
+                          <span className="font-bold text-primary">
+                            {formatPriceLabel(totalForVariant)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {customizing.optionGroups?.map((group, groupIndex) => (
+                <div key={`${group.title}-${groupIndex}`} className="mt-5">
+                  <p className="mb-2 text-sm font-semibold text-foreground">
+                    {group.title || "Ek tercih grubu"}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {group.options.map((option) => {
+                      const isSelected = selectedOptions[groupIndex] === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() =>
+                            setSelectedOptions((current) => ({
+                              ...current,
+                              [groupIndex]: option,
+                            }))
+                          }
+                          className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              <div className="mt-5 space-y-3 border-t border-border pt-4">
+                <div>
+                  <label
+                    htmlFor="modal-customer-phone"
+                    className="mb-1 block text-xs font-semibold text-foreground"
+                  >
+                    Telefon Numaranız
+                  </label>
+                  <input
+                    id="modal-customer-phone"
+                    type="tel"
+                    value={modalPhone}
+                    onChange={(e) => setModalPhone(e.target.value)}
+                    placeholder="05xx xxx xx xx"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="modal-item-note"
+                    className="mb-1 block text-xs font-semibold text-foreground"
+                  >
+                    Açıklama / Özel İstek
+                  </label>
+                  <textarea
+                    id="modal-item-note"
+                    rows={2}
+                    value={modalNote}
+                    onChange={(e) => setModalNote(e.target.value)}
+                    placeholder="Ürünle ilgili özel notunuzu veya teslimat detayını yazabilirsiniz..."
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="mt-6 flex gap-2">
+            <div className="flex shrink-0 gap-2 border-t border-border bg-card p-4">
               <button
                 type="button"
                 onClick={() => setCustomizing(null)}
