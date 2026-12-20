@@ -312,18 +312,16 @@ export function OrderMenuView({
         ...(cleanNote ? { customerNote: cleanNote } : {}),
       } as any);
 
-      try {
-        await sendTelegramOrderNotification({
-          channel: defaultOrderChannel,
-          lines: orderedLines,
-          totalPrice,
-          customerName: cleanName,
-          customerPhone: cleanPhone,
-          customerNote: customerNote.trim(),
-        });
-      } catch (notifyErr) {
+      sendTelegramOrderNotification({
+        channel: defaultOrderChannel,
+        lines: orderedLines,
+        totalPrice,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerNote: customerNote.trim(),
+      }).catch((notifyErr) => {
         console.error("Telegram bildirimi gönderilemedi:", notifyErr);
-      }
+      });
 
       setCart([]);
       setCustomerName("");
